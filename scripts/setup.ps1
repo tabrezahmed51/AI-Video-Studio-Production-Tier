@@ -11,23 +11,27 @@ Write-Host "App directory: $AppDir"
 
 $venvPy = Join-Path $AppDir ".venv\Scripts\python.exe"
 
+Write-Host "[1/5] Hardening folder permissions (current user only)..."
+$me = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+icacls $AppDir /inheritance:r /grant:r "${me}:(OI)(CI)F" /grant:r "*S-1-5-18:(OI)(CI)F" /grant:r "*S-1-5-32-544:(OI)(CI)F" | Out-Null
+
 if (-not (Test-Path $venvPy)) {
-    Write-Host "[1/4] Creating Python 3.11 virtual environment..."
+    Write-Host "[2/5] Creating Python 3.11 virtual environment..."
     $basePy = (& py -3.11 -c "import sys; print(sys.executable)" 2>$null)
     if (-not $basePy) {
         throw "Python 3.11 not found. Install it (or run 'uv python install 3.11') and retry."
     }
     & $basePy -m venv .venv
 } else {
-    Write-Host "[1/4] Reusing existing virtual environment."
+    Write-Host "[2/5] Reusing existing virtual environment."
 }
 
-Write-Host "[2/4] Installing Python dependencies..."
+Write-Host "[3/5] Installing Python dependencies..."
 & $venvPy -m pip install --upgrade pip --quiet
 & $venvPy -m pip install -r requirements.txt --only-binary=:all: `
     --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
 
-Write-Host "[3/4] Checking ffmpeg..."
+Write-Host "[4/5] Checking ffmpeg and application icon..."
 if (Get-Command ffmpeg -ErrorAction SilentlyContinue) {
     Write-Host "      ffmpeg found: $((Get-Command ffmpeg).Source)"
 } else {
@@ -42,7 +46,7 @@ if (-not (Test-Path (Join-Path $AppDir "assets\app.ico"))) {
     }
 }
 
-Write-Host "[4/4] Finalizing..."
+Write-Host "[5/5] Finalizing..."
 if (-not $SkipShortcut) {
     & (Join-Path $PSScriptRoot "create-shortcut.ps1") -AppDir $AppDir
 }

@@ -6576,6 +6576,14 @@ class RealVideoStudioHandler(http.server.BaseHTTPRequestHandler):
         elif self.path == "/api/backgate/upgrade":
             self.handle_backgate_upgrade(data)
         elif self.path == "/api/vault/setup":
+            # Setup only creates a new vault; an existing one is never replaced here.
+            if EncryptedKeyVault.is_initialized():
+                self.send_json({
+                    "success": False,
+                    "message": "Vault already initialized. Unlock it with the master password and use Save to update credentials.",
+                    "status": EncryptedKeyVault.get_status()
+                }, 409)
+                return
             pwd = (data.get("password") or "").strip()
             keys = data.get("keys", {})
             ok, msg = EncryptedKeyVault.setup_or_migrate(pwd, keys)
