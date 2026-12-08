@@ -122,6 +122,21 @@ def test_security_boundaries():
     assert "?key=" not in src, "API keys must not be passed in URL query parameters"
     assert main._resolve_media_path("/media/../.vault.enc") is None
     assert main._resolve_media_path("/media/.gitkeep") is None
+    probe = os.path.join(main.MEDIA_DIR, "audit_probe.tmp")
+    with open(probe, "w") as f:
+        f.write("x")
+    try:
+        assert main._resolve_media_path("/media/audit_probe.tmp") == os.path.realpath(probe)
+        assert main._resolve_media_path("/media/../media_evil/audit_probe.tmp") is None
+    finally:
+        if os.path.exists(probe):
+            os.unlink(probe)
+    for bad_url in ("http://127.0.0.1:7860/", "file:///etc/passwd", "https://exa mple.com/x"):
+        try:
+            main._read_bounded_url(bad_url)
+            raise AssertionError(f"Unsafe URL must be rejected: {bad_url}")
+        except ValueError:
+            pass
     assert main._redact_secrets("err hf_AbCdEfGhIjKlMnOpQr") == "err ***REDACTED***"
     assert not main._is_safe_public_url("http://127.0.0.1:7860/")
     assert not main._is_safe_public_url("http://169.254.169.254/latest/meta-data/")

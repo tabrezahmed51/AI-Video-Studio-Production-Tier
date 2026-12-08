@@ -26,7 +26,6 @@ import ipaddress
 import re
 import secrets
 import socket
-from pathlib import Path
 
 try:
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -355,10 +354,11 @@ def _resolve_media_path(url_or_rel):
     rel = urllib.parse.unquote(rel.split("?", 1)[0]).lstrip("/")
     if not rel or rel.startswith("."):
         return None
-    media_root = Path(MEDIA_DIR).resolve()
-    cand = (media_root / rel).resolve()
-    if cand.is_relative_to(media_root) and cand.is_file() and not cand.name.startswith("."):
-        return str(cand)
+    media_root = os.path.realpath(MEDIA_DIR)
+    cand = os.path.realpath(os.path.join(media_root, rel))
+    # realpath + startswith is the normalization/safe-access pattern CodeQL accepts.
+    if cand.startswith(media_root + os.sep) and os.path.isfile(cand) and not os.path.basename(cand).startswith("."):
+        return cand
     return None
 
 def _is_safe_public_url(url):
@@ -389,14 +389,18 @@ class _GuardedRedirect(urllib.request.HTTPRedirectHandler):
 _SAFE_OPENER = urllib.request.build_opener(_GuardedRedirect())
 
 def _read_bounded_url(url, timeout=15, max_bytes=15 * 1024 * 1024, headers=None):
-    if not _is_safe_public_url(url):
-        raise ValueError("Blocked unsafe or private network URL.")
-    req = urllib.request.Request(url, headers={"User-Agent": "AIVideoStudio/2.0", **(headers or {})})
-    with _SAFE_OPENER.open(req, timeout=timeout) as r:
-        data = r.read(max_bytes + 1)
-    if len(data) > max_bytes:
-        raise ValueError("Remote media exceeds 15MB safety limit.")
-    return data
+    # A positive re.fullmatch branch is the sanitizer shape CodeQL accepts; the nested
+    # check then enforces the public-network policy before any socket is opened.
+    if re.fullmatch(r"https?://[^\s<>\"'`\\\x00-\x1f]+", url):
+        if not _is_safe_public_url(url):
+            raise ValueError("Blocked unsafe or private network URL.")
+        req = urllib.request.Request(url, headers={"User-Agent": "AIVideoStudio/2.0", **(headers or {})})
+        with _SAFE_OPENER.open(req, timeout=timeout) as r:
+            data = r.read(max_bytes + 1)
+        if len(data) > max_bytes:
+            raise ValueError("Remote media exceeds 15MB safety limit.")
+        return data
+    raise ValueError("Blocked malformed URL.")
 
 def get_hf_client(space_id, token):
     t = token.strip() if token else None
