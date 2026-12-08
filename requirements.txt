@@ -1,4 +1,4 @@
-gradio_client>=1.0.0
+gradio_client>=2.7.2
 google-genai>=0.1.0
 cryptography>=42
 Pillow>=10
