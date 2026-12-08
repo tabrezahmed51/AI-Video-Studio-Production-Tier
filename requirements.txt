@@ -1,5 +1,5 @@
 gradio_client>=1.0.0
 google-genai>=0.1.0
 cryptography>=42
-Pillow>=10
+Pillow>=13.0.0
 llama-cpp-python>=0.3.0
