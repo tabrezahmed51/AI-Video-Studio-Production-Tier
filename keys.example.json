@@ -1,0 +1,7 @@
+{
+  "hf": "hf_your_huggingface_token",
+  "google": "AIzaSy_your_google_ai_studio_api_key",
+  "groq": "gsk_your_groq_api_key",
+  "openrouter": "sk-or-v1-your_openrouter_api_key",
+  "ci": "ci_live_your_cheaper_inference_key"
+}

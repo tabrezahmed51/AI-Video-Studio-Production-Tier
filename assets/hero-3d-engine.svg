@@ -1,0 +1,229 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 480" width="100%" height="auto">
+  <defs>
+    <!-- Premium Neon Theme Gradient Systems -->
+    <linearGradient id="cyberCyan" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00f2fe" />
+      <stop offset="100%" stop-color="#4facfe" />
+    </linearGradient>
+    <linearGradient id="neonMagenta" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff0844" />
+      <stop offset="100%" stop-color="#f43f5e" />
+    </linearGradient>
+    <linearGradient id="quantumIndigo" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#818cf8" />
+      <stop offset="100%" stop-color="#4f46e5" />
+    </linearGradient>
+    <linearGradient id="shieldEmerald" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34d399" />
+      <stop offset="100%" stop-color="#059669" />
+    </linearGradient>
+    <linearGradient id="goldAmber" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fbbf24" />
+      <stop offset="100%" stop-color="#d97706" />
+    </linearGradient>
+
+    <!-- Red & Chromium Golden Metallic Gradient -->
+    <linearGradient id="chromeGoldRed" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#b30024" />
+      <stop offset="14%" stop-color="#ff1a40" />
+      <stop offset="32%" stop-color="#ff7b00" />
+      <stop offset="48%" stop-color="#ffd700" />
+      <stop offset="52%" stop-color="#ffffff" />
+      <stop offset="56%" stop-color="#ffd700" />
+      <stop offset="74%" stop-color="#ff4d15" />
+      <stop offset="88%" stop-color="#ff1a40" />
+      <stop offset="100%" stop-color="#800018" />
+    </linearGradient>
+
+    <!-- Platinum & Silver Metallic Gradient for Underline -->
+    <linearGradient id="platinumSilver" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#334155" stop-opacity="0.2" />
+      <stop offset="18%" stop-color="#64748b" />
+      <stop offset="38%" stop-color="#cbd5e1" />
+      <stop offset="50%" stop-color="#ffffff" />
+      <stop offset="62%" stop-color="#cbd5e1" />
+      <stop offset="82%" stop-color="#64748b" />
+      <stop offset="100%" stop-color="#334155" stop-opacity="0.2" />
+    </linearGradient>
+
+    <!-- Deep Glassmorphism & Metallic Bevel Filters -->
+    <filter id="metallicBevel" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#ff1a40" flood-opacity="0.75"/>
+      <feDropShadow dx="0" dy="4" stdDeviation="7" flood-color="#ffd700" flood-opacity="0.45"/>
+    </filter>
+    <filter id="platinumGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="0" stdDeviation="3.5" flood-color="#ffffff" flood-opacity="0.85"/>
+      <feDropShadow dx="0" dy="1" stdDeviation="6" flood-color="#94a3b8" flood-opacity="0.6"/>
+    </filter>
+    <filter id="spatialGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="16" stdDeviation="22" flood-color="#00f2fe" flood-opacity="0.35"/>
+    </filter>
+    <filter id="magentaGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="12" stdDeviation="18" flood-color="#ff0844" flood-opacity="0.4"/>
+    </filter>
+    <filter id="emeraldGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="10" stdDeviation="15" flood-color="#10b981" flood-opacity="0.45"/>
+    </filter>
+
+    <!-- 3D Transform Vector Keyframes -->
+    <style>
+      @keyframes float3D {
+        0% { transform: translateY(0px) rotateX(54deg) rotateZ(-44deg); filter: drop-shadow(0px 12px 14px rgba(0,242,254,0.22)); }
+        50% { transform: translateY(-18px) rotateX(50deg) rotateZ(-40deg); filter: drop-shadow(0px 32px 30px rgba(0,242,254,0.45)); }
+        100% { transform: translateY(0px) rotateX(54deg) rotateZ(-44deg); filter: drop-shadow(0px 12px 14px rgba(0,242,254,0.22)); }
+      }
+      @keyframes dataPulse {
+        0%, 100% { opacity: 0.35; transform: scale(0.96); }
+        50% { opacity: 1; transform: scale(1.04); }
+      }
+      @keyframes orbitSpin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+      }
+      @keyframes beamFlow {
+        0% { stroke-dashoffset: 40; }
+        100% { stroke-dashoffset: 0; }
+      }
+      .isometric-canvas {
+        transform-origin: 440px 240px;
+        animation: float3D 6.5s ease-in-out infinite;
+      }
+      .pulse-node {
+        animation: dataPulse 2.8s ease-in-out infinite;
+      }
+      .pulse-node-alt {
+        animation: dataPulse 3.2s ease-in-out infinite;
+        animation-delay: 1.4s;
+      }
+      .beam-line {
+        stroke-dasharray: 6 6;
+        animation: beamFlow 1.6s linear infinite;
+      }
+      .tech-hud-text {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, monospace;
+        letter-spacing: 1.5px;
+        font-weight: 700;
+      }
+      @keyframes platinumPulse {
+        0%, 100% { opacity: 0.88; filter: drop-shadow(0 0 3px #ffffff); }
+        50% { opacity: 1; filter: drop-shadow(0 0 7px #ffffff) drop-shadow(0 1px 9px #cbd5e1); }
+      }
+      .platinum-underline-bar {
+        animation: platinumPulse 3s ease-in-out infinite;
+      }
+    </style>
+  </defs>
+
+  <!-- Solid Deep Dark Matrix Canvas Background -->
+  <rect width="100%" height="100%" fill="#070a13" rx="16"/>
+  <rect width="100%" height="100%" fill="none" stroke="#1e293b" stroke-width="1.5" rx="16"/>
+
+  <!-- Background Decorative Grid Lines -->
+  <g opacity="0.12">
+    <line x1="60" y1="0" x2="60" y2="480" stroke="#00f2fe" stroke-width="1"/>
+    <line x1="200" y1="0" x2="200" y2="480" stroke="#00f2fe" stroke-width="0.7"/>
+    <line x1="680" y1="0" x2="680" y2="480" stroke="#00f2fe" stroke-width="0.7"/>
+    <line x1="820" y1="0" x2="820" y2="480" stroke="#00f2fe" stroke-width="1"/>
+    <line x1="0" y1="60" x2="880" y2="60" stroke="#00f2fe" stroke-width="1"/>
+    <line x1="0" y1="420" x2="880" y2="420" stroke="#00f2fe" stroke-width="1"/>
+  </g>
+
+  <!-- Top Left HUD Header Label: Red/Chrome Gold Metallic with Platinum Silver Underline -->
+  <g transform="translate(34, 38)">
+    <circle cx="6" cy="15" r="5" fill="#ff1a40" filter="url(#magentaGlow)"/>
+    <text x="20" y="10" fill="url(#platinumSilver)" font-size="9.5" class="tech-hud-text" letter-spacing="2px">AI VIDEO STUDIO &amp; AI CAPITAL 3D ISOMETRIC MOTION ENGINE</text>
+    <g filter="url(#metallicBevel)">
+      <text x="20" y="30" fill="url(#chromeGoldRed)" font-size="16.5" class="tech-hud-text" font-weight="900" letter-spacing="1.5px">🎬 AI VIDEO STUDIO (PRODUCTION TIER)</text>
+    </g>
+    <!-- Platinum / Silver Metallic Underline with Glint -->
+    <rect x="20" y="36" width="410" height="3" rx="1.5" fill="url(#platinumSilver)" class="platinum-underline-bar" filter="url(#platinumGlow)" />
+  </g>
+
+  <!-- Top Right Live Status Badges -->
+  <g transform="translate(620, 36)">
+    <rect width="224" height="30" rx="8" fill="#0f172a" stroke="#10b981" stroke-width="1.2"/>
+    <circle cx="16" cy="15" r="4" fill="#10b981" class="pulse-node"/>
+    <text x="28" y="19" fill="#34d399" font-size="10.5" class="tech-hud-text">429 SHIELD: 100% HEALTHY</text>
+  </g>
+
+  <!-- 3D ISOMETRIC MULTI-LAYER STACK -->
+  <g class="isometric-canvas">
+    
+    <!-- ELEVATION 1: Zero-Cost Hardware Base Mesh (Groq LPU, ZeroGPU, Veo) -->
+    <g transform="translate(260, 150)">
+      <!-- Base Slab -->
+      <polygon points="180,0 360,95 180,190 0,95" fill="#0f172a" stroke="#334155" stroke-width="2" opacity="0.95"/>
+      <polygon points="180,0 360,95 180,190 0,95" fill="url(#quantumIndigo)" opacity="0.18"/>
+      
+      <!-- Sub-nodes on base layer -->
+      <circle cx="80" cy="70" r="9" fill="url(#cyberCyan)" class="pulse-node"/>
+      <circle cx="280" cy="70" r="9" fill="url(#neonMagenta)" class="pulse-node-alt"/>
+      <circle cx="180" cy="140" r="11" fill="url(#shieldEmerald)" class="pulse-node"/>
+      <line x1="80" y1="70" x2="180" y2="140" stroke="#00f2fe" stroke-width="2" class="beam-line" opacity="0.6"/>
+      <line x1="280" y1="70" x2="180" y2="140" stroke="#ff0844" stroke-width="2" class="beam-line" opacity="0.6"/>
+    </g>
+
+    <!-- Vertical Spatial Connecting Beams -->
+    <line x1="340" y1="220" x2="340" y2="140" stroke="url(#cyberCyan)" stroke-width="2" stroke-dasharray="4 4" opacity="0.8"/>
+    <line x1="540" y1="220" x2="540" y2="140" stroke="url(#neonMagenta)" stroke-width="2" stroke-dasharray="4 4" opacity="0.8"/>
+    <line x1="440" y1="290" x2="440" y2="210" stroke="url(#shieldEmerald)" stroke-width="2.5" class="beam-line"/>
+
+    <!-- ELEVATION 2: AI Capital Neuron Accounting & Radar Slabs -->
+    <g transform="translate(250, 80)">
+      <!-- Mid Floating Glass Slab -->
+      <polygon points="190,0 380,100 190,200 0,100" fill="#111827" stroke="url(#cyberCyan)" stroke-width="2.5" filter="url(#spatialGlow)" opacity="0.92"/>
+      <polygon points="190,0 380,100 190,200 0,100" fill="url(#cyberCyan)" opacity="0.12"/>
+
+      <!-- Internal Neural Mesh Interconnects -->
+      <line x1="90" y1="75" x2="190" y2="100" stroke="#00f2fe" stroke-width="2.5" class="beam-line"/>
+      <line x1="290" y1="75" x2="190" y2="100" stroke="#818cf8" stroke-width="2.5" class="beam-line"/>
+      <line x1="190" y1="100" x2="190" y2="165" stroke="#34d399" stroke-width="3" class="beam-line"/>
+
+      <!-- Satellite Processing Units -->
+      <rect x="80" y="65" width="22" height="22" rx="4" fill="url(#cyberCyan)" class="pulse-node"/>
+      <rect x="280" y="65" width="22" height="22" rx="4" fill="url(#quantumIndigo)" class="pulse-node-alt"/>
+      <rect x="180" y="152" width="24" height="24" rx="5" fill="url(#shieldEmerald)" class="pulse-node" filter="url(#emeraldGlow)"/>
+    </g>
+
+    <!-- ELEVATION 3: Google Gemma 4 Autonomous Core Crown Node -->
+    <g transform="translate(390, 50)">
+      <!-- Apex Glowing Brain Core -->
+      <circle cx="50" cy="50" r="42" fill="#090d16" stroke="url(#neonMagenta)" stroke-width="3" filter="url(#magentaGlow)"/>
+      <circle cx="50" cy="50" r="28" fill="url(#neonMagenta)" opacity="0.3" class="pulse-node"/>
+      <circle cx="50" cy="50" r="16" fill="url(#goldAmber)" class="pulse-node-alt"/>
+      <polygon points="50,22 62,42 85,50 62,58 50,78 38,58 15,50 38,42" fill="#ffffff" opacity="0.95" class="pulse-node"/>
+    </g>
+
+  </g>
+
+  <!-- Bottom Interactive HUD Telemetry Bar -->
+  <g transform="translate(34, 420)">
+    <!-- Metric 1: Brain Model -->
+    <g transform="translate(0, 0)">
+      <rect width="180" height="34" rx="8" fill="#0d1117" stroke="#1e293b" stroke-width="1"/>
+      <text x="12" y="15" fill="#64748b" font-size="9" class="tech-hud-text">ORCHESTRATOR BRAIN</text>
+      <text x="12" y="27" fill="#818cf8" font-size="11" class="tech-hud-text" font-weight="900">Google Gemma 4 (26B)</text>
+    </g>
+
+    <!-- Metric 2: Accounting Standard -->
+    <g transform="translate(200, 0)">
+      <rect width="185" height="34" rx="8" fill="#0d1117" stroke="#1e293b" stroke-width="1"/>
+      <text x="12" y="15" fill="#64748b" font-size="9" class="tech-hud-text">UNIFIED LEDGER</text>
+      <text x="12" y="27" fill="#00f2fe" font-size="11" class="tech-hud-text" font-weight="900">Neuron Math (Nin / Nout)</text>
+    </g>
+
+    <!-- Metric 3: Video Generation -->
+    <g transform="translate(405, 0)">
+      <rect width="190" height="34" rx="8" fill="#0d1117" stroke="#1e293b" stroke-width="1"/>
+      <text x="12" y="15" fill="#64748b" font-size="9" class="tech-hud-text">CINEMATIC I2V ENGINES</text>
+      <text x="12" y="27" fill="#f43f5e" font-size="11" class="tech-hud-text" font-weight="900">Wan 2.1 • Veo • SadTalker</text>
+    </g>
+
+    <!-- Metric 4: Free Tier Radar -->
+    <g transform="translate(615, 0)">
+      <rect width="195" height="34" rx="8" fill="#0d1117" stroke="#1e293b" stroke-width="1"/>
+      <text x="12" y="15" fill="#64748b" font-size="9" class="tech-hud-text">RATE LIMIT PROTECTION</text>
+      <text x="12" y="27" fill="#34d399" font-size="11" class="tech-hud-text" font-weight="900">Zero-429 Adaptive Shield</text>
+    </g>
+  </g>
+</svg>

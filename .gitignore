@@ -1,0 +1,38 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Local credentials & secrets (Strictly Excluded)
+.keys.json
+.vault.enc
+*.env
+.env.*
+
+# Local ledger audit trail
+.capital_ledger.json
+*.log
+
+# Generated test media (keep media folder structure via .gitkeep)
+media/*.mp4
+media/*.png
+media/*.jpg
+media/*.jpeg
+media/*.wav
+media/*.mp3
+media/*.webp
+!media/.gitkeep
+
+# Downloaded offline GGUF quantized models
+models/
+models/*.gguf
+models/*.part
+
+# Python virtual environment (local machine only)
+.venv/
+venv/
+
+# OS metadata
+Thumbs.db
+desktop.ini

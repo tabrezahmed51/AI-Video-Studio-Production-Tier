@@ -1,0 +1,155 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 155" width="100%" height="auto">
+  <defs>
+    <!-- Chromium Golden Metallic & Ruby Red Multi-Stop Gradient -->
+    <linearGradient id="chromeGoldRedTitle" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#b30024" />
+      <stop offset="12%" stop-color="#ff1a40" />
+      <stop offset="28%" stop-color="#ff6b08" />
+      <stop offset="42%" stop-color="#ffb703" />
+      <stop offset="49%" stop-color="#fff8db" />
+      <stop offset="52%" stop-color="#ffffff" />
+      <stop offset="55%" stop-color="#fff8db" />
+      <stop offset="62%" stop-color="#ffb703" />
+      <stop offset="78%" stop-color="#ff3b20" />
+      <stop offset="90%" stop-color="#ff1a40" />
+      <stop offset="100%" stop-color="#800018" />
+    </linearGradient>
+
+    <!-- Platinum & Silver Metallic Gradient for Underline -->
+    <linearGradient id="platinumSilverUnderline" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#1e293b" stop-opacity="0.1" />
+      <stop offset="12%" stop-color="#475569" />
+      <stop offset="28%" stop-color="#94a3b8" />
+      <stop offset="42%" stop-color="#e2e8f0" />
+      <stop offset="50%" stop-color="#ffffff" />
+      <stop offset="58%" stop-color="#e2e8f0" />
+      <stop offset="72%" stop-color="#94a3b8" />
+      <stop offset="88%" stop-color="#475569" />
+      <stop offset="100%" stop-color="#1e293b" stop-opacity="0.1" />
+    </linearGradient>
+
+    <!-- Silver Platinum Accent Sheen -->
+    <linearGradient id="silverSheen" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#64748b" />
+      <stop offset="30%" stop-color="#cbd5e1" />
+      <stop offset="50%" stop-color="#ffffff" />
+      <stop offset="70%" stop-color="#cbd5e1" />
+      <stop offset="100%" stop-color="#64748b" />
+    </linearGradient>
+
+    <!-- Traveling Specular Sheen for Animation -->
+    <linearGradient id="travelingLight" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0" />
+      <stop offset="45%" stop-color="#ffffff" stop-opacity="0.15" />
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.85" />
+      <stop offset="55%" stop-color="#ffffff" stop-opacity="0.15" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- High-End 3D Metallic Drop-Shadow & Bevel Filters -->
+    <filter id="metallicBevelFilter" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#ff1a40" flood-opacity="0.75" />
+      <feDropShadow dx="0" dy="5" stdDeviation="9" flood-color="#ffd700" flood-opacity="0.45" />
+      <feDropShadow dx="0" dy="8" stdDeviation="18" flood-color="#b30024" flood-opacity="0.35" />
+    </filter>
+
+    <filter id="platinumGlowFilter" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#ffffff" flood-opacity="0.85" />
+      <feDropShadow dx="0" dy="1" stdDeviation="7" flood-color="#94a3b8" flood-opacity="0.65" />
+      <feDropShadow dx="0" dy="2" stdDeviation="12" flood-color="#38bdf8" flood-opacity="0.3" />
+    </filter>
+
+    <style>
+      @keyframes chromeShift {
+        0% { transform: translateX(-100%); }
+        60% { transform: translateX(100%); }
+        100% { transform: translateX(100%); }
+      }
+      @keyframes platinumPulse {
+        0%, 100% { opacity: 0.92; filter: drop-shadow(0 0 4px #ffffff) drop-shadow(0 1px 8px #94a3b8); }
+        50% { opacity: 1; filter: drop-shadow(0 0 10px #ffffff) drop-shadow(0 2px 14px #e2e8f0); }
+      }
+      @keyframes goldFlicker {
+        0%, 100% { opacity: 0.98; }
+        50% { opacity: 1; filter: drop-shadow(0 0 12px rgba(255, 183, 3, 0.65)); }
+      }
+      .chrome-text-main {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        font-weight: 900;
+        letter-spacing: 2.2px;
+        animation: goldFlicker 4s ease-in-out infinite;
+      }
+      .metallic-sub-text {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, monospace;
+        font-weight: 700;
+        letter-spacing: 3.5px;
+      }
+      .platinum-line {
+        animation: platinumPulse 3s ease-in-out infinite;
+      }
+      .sheen-slider {
+        animation: chromeShift 3.6s cubic-bezier(0.4, 0.0, 0.2, 1) infinite;
+      }
+    </style>
+
+    <!-- Clip Path for the Text Gleam Effect -->
+    <clipPath id="textClip">
+      <text x="490" y="58" text-anchor="middle" font-size="34" class="chrome-text-main">
+        🎬 AI VIDEO STUDIO (PRODUCTION TIER)
+      </text>
+    </clipPath>
+
+    <!-- Clip Path for the Underline Gleam Effect -->
+    <clipPath id="underlineClip">
+      <rect x="140" y="78" width="700" height="4.5" rx="2.25" />
+    </clipPath>
+  </defs>
+
+  <!-- Transparent Container with Subtle Edge Polish -->
+  <rect width="100%" height="100%" fill="none" />
+
+  <!-- Subtitle / Engine Tag: AI VIDEO STUDIO & AI CAPITAL 3D ISOMETRIC MOTION ENGINE -->
+  <text x="490" y="24" text-anchor="middle" fill="url(#silverSheen)" font-size="12" class="metallic-sub-text" opacity="0.95">
+    AI VIDEO STUDIO &amp; AI CAPITAL 3D ISOMETRIC MOTION ENGINE
+  </text>
+
+  <!-- Main Metallic Title: 🎬 AI VIDEO STUDIO (PRODUCTION TIER) -->
+  <g filter="url(#metallicBevelFilter)">
+    <!-- Base 3D Stroke Shadow for Depth -->
+    <text x="490" y="58" text-anchor="middle" font-size="34" class="chrome-text-main" fill="none" stroke="#600010" stroke-width="2.5" stroke-linejoin="round">
+      🎬 AI VIDEO STUDIO (PRODUCTION TIER)
+    </text>
+    <!-- Foreground Metallic Fill -->
+    <text x="490" y="58" text-anchor="middle" font-size="34" class="chrome-text-main" fill="url(#chromeGoldRedTitle)">
+      🎬 AI VIDEO STUDIO (PRODUCTION TIER)
+    </text>
+  </g>
+
+  <!-- Dynamic Animated Chromium Sheen across Main Title -->
+  <g clip-path="url(#textClip)">
+    <rect x="0" y="25" width="260" height="45" fill="url(#travelingLight)" class="sheen-slider" />
+  </g>
+
+  <!-- Platinum / Silver Metallic Underline -->
+  <g filter="url(#platinumGlowFilter)" class="platinum-line">
+    <!-- Underline Core Slab -->
+    <rect x="140" y="78" width="700" height="4.5" rx="2.25" fill="url(#platinumSilverUnderline)" />
+    <!-- Secondary Bevel Highlight -->
+    <line x1="160" y1="78.8" x2="820" y2="78.8" stroke="#ffffff" stroke-width="1.2" stroke-linecap="round" opacity="0.9" />
+    <line x1="180" y1="81.5" x2="800" y2="81.5" stroke="#475569" stroke-width="0.8" stroke-linecap="round" opacity="0.75" />
+  </g>
+
+  <!-- Animated Traveling Reflection Beam across Platinum Underline -->
+  <g clip-path="url(#underlineClip)">
+    <rect x="140" y="76" width="220" height="8" fill="url(#travelingLight)" class="sheen-slider" />
+  </g>
+
+  <!-- Decorative Platinum Diamond Gem Endpoints -->
+  <polygon points="135,80.25 140,76 145,80.25 140,84.5" fill="#ffffff" filter="url(#platinumGlowFilter)" />
+  <polygon points="835,80.25 840,76 845,80.25 840,84.5" fill="#ffffff" filter="url(#platinumGlowFilter)" />
+
+  <!-- Lower Micro-Pill Tagline -->
+  <text x="490" y="112" text-anchor="middle" fill="#94a3b8" font-size="11.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="600" letter-spacing="1.2px">
+    ✦ GOOGLE GEMMA 4 2B UNCENSORED CORE • ZERO-429 ADAPTIVE NEURON SHIELD ✦
+  </text>
+</svg>
