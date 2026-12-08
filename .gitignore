@@ -36,3 +36,22 @@ venv/
 # OS metadata
 Thumbs.db
 desktop.ini
+
+# --- secrets (managed by repo-guardian) ---
+.env
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+id_rsa
+id_ed25519
+.secrets
+secrets.json
+credentials.json
+# --- local/tooling noise ---
+.DS_Store
+.idea/
+.vscode/
+node_modules/
