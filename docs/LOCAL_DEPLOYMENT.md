@@ -20,11 +20,12 @@ powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
 
 The script:
 
-1. Creates `.venv` with Python 3.11 if it does not exist
-2. Installs `requirements.txt` (using prebuilt CPU wheels for `llama-cpp-python`)
-3. Warns if `ffmpeg` is missing
-4. Generates `assets/app.ico` from the branding artwork
-5. Creates the **AI Video Studio** Desktop shortcut
+1. Restricts the app folder to the current user (Windows ACL, inheritance removed)
+2. Creates `.venv` with Python 3.11 if it does not exist
+3. Installs `requirements.txt` (using prebuilt CPU wheels for `llama-cpp-python`)
+4. Warns if `ffmpeg` is missing
+5. Generates `assets/app.ico` from the branding artwork
+6. Creates the **AI Video Studio** Desktop shortcut
 
 Use `-SkipShortcut` to skip the shortcut step.
 
@@ -47,6 +48,9 @@ Open **[ AI-API ]** in the dashboard to initialize the encrypted vault:
 
 - Credentials are stored in `.vault.enc` (AES-256-GCM + PBKDF2) and never committed
 - `.keys.json`, `.vault.enc`, `.capital_ledger.json`, `media/` output and `models/` are git-ignored
+- On Windows the `0600` file mode is ignored, so the folder ACL is what protects the vault. `scripts/setup.ps1` pins it to the current user; run it after copying the app folder from another drive or machine
+- An existing vault cannot be replaced while locked: unlock it with the current master password first
+- On a shared PC, use a strong master password. Anyone who can read `.vault.enc` can attack it offline
 
 ## Tests
 
