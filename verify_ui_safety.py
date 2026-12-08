@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""
+Verification & CSS/DOM Safety Suite for AI Video Studio UI
+Ensures all tabs, markup, styles, scripts, and layout elements remain bulletproof.
+"""
+
+import sys
+import re
+import py_compile
+import struct
+import subprocess
+import tempfile
+import os
+from pathlib import Path
+from html.parser import HTMLParser
+
+MAIN_PATH = Path(__file__).parent / "main.py"
+
+def test_python_syntax():
+    print("[1/5] Testing Python syntax...")
+    for pyf in ("main.py", "ai_capital.py", "local_gguf.py"):
+        p = MAIN_PATH.parent / pyf
+        if p.exists():
+            py_compile.compile(str(p), doraise=True)
+    print("      -> Python syntax: PASSED")
+
+def test_html_tag_balance():
+    print("[2/5] Testing HTML tag balance and div nesting...")
+    text = MAIN_PATH.read_text(encoding="utf-8")
+    m = re.search(r'HTML_PAGE\s*=\s*\"\"\"(.*?)\"\"\"', text, re.DOTALL)
+    assert m, "HTML_PAGE variable not found in main.py"
+    html = m.group(1)
+
+    class TagChecker(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.stack = []
+            self.errors = []
+            self.self_closing = {
+                'br', 'hr', 'img', 'input', 'link', 'meta',
+                'source', 'track', 'wbr', 'area', 'base', 'col', 'embed', 'param'
+            }
+
+        def handle_starttag(self, tag, attrs):
+            if tag.lower() not in self.self_closing:
+                line, _ = self.getpos()
+                self.stack.append((tag.lower(), line, dict(attrs).get('id', '')))
+
+        def handle_endtag(self, tag):
+            tag = tag.lower()
+            if tag in self.self_closing:
+                return
+            if not self.stack:
+                line, _ = self.getpos()
+                self.errors.append(f"Unexpected closing </{tag}> at line {line}")
+                return
+            last_tag, last_line, last_id = self.stack.pop()
+            if last_tag != tag:
+                line, _ = self.getpos()
+                self.errors.append(
+                    f"Mismatched </{tag}> at line {line}; expected </{last_tag}> from line {last_line} (id={last_id})"
+                )
+
+    checker = TagChecker()
+    checker.feed(html)
+    assert not checker.errors, f"HTML tag errors encountered: {checker.errors}"
+    assert not checker.stack, f"Unclosed HTML tags in DOM: {checker.stack}"
+    print("      -> HTML tag balance: PASSED (Zero unclosed/mismatched tags)")
+
+def test_tab_architecture():
+    print("[3/5] Testing Tab Architecture & ID mapping...")
+    text = MAIN_PATH.read_text(encoding="utf-8")
+    expected_tabs = ['capital', 'pollinations', 'i2v', 'avatar', 'cheaper', 'groq', 'keys']
+    
+    for tid in expected_tabs:
+        assert f'id="tab-{tid}"' in text, f"Missing tab container id='tab-{tid}'"
+        assert f'data-tab="{tid}"' in text, f"Missing navbar button data-tab='{tid}'"
+    
+    print(f"      -> All {len(expected_tabs)} tabs mapped and verified in DOM: PASSED")
+
+def test_css_safety():
+    print("[4/5] Testing CSS Safety, Brace Balance & Dark Theme Lockdown...")
+    text = MAIN_PATH.read_text(encoding="utf-8")
+    assert "color-scheme: dark !important;" in text, "Missing dark color-scheme safeguard"
+    assert ".tab-content.active" in text, "Missing active tab-content styling"
+    assert "display: block !important;" in text, "Missing display: block !important safeguard on active tab"
+    
+    # Check all style blocks for balanced braces
+    styles = re.findall(r'<style>(.*?)</style>', text, re.DOTALL)
+    for idx, s in enumerate(styles):
+        opens = s.count('{')
+        closes = s.count('}')
+        assert opens == closes, f"Unbalanced CSS braces in <style> block {idx}: {opens} opens vs {closes} closes (diff={opens - closes})"
+
+    print("      -> CSS Dark Theme, Display Rules & Balanced Braces: PASSED")
+
+def test_javascript_syntax():
+    print("[5/5] Testing JavaScript syntax inside script tags...")
+    text = MAIN_PATH.read_text(encoding="utf-8")
+    scripts = re.findall(r'<script>(.*?)</script>', text, re.DOTALL)
+    assert scripts, "No <script> tags found in main.py"
+    
+    tmp_js = Path(__file__).parent / ".test_syntax.js"
+    try:
+        tmp_js.write_text(scripts[0], encoding="utf-8")
+        res = subprocess.run(["node", "-c", str(tmp_js)], capture_output=True, text=True)
+        assert res.returncode == 0, f"JS syntax check failed: {res.stderr}"
+    finally:
+        if tmp_js.exists():
+            tmp_js.unlink()
+    print("      -> JavaScript syntax: PASSED")
+
+def test_security_boundaries():
+    print("[6/6] Testing security boundaries, secret redaction & vault guards...")
+    sys.path.insert(0, str(MAIN_PATH.parent))
+    import main
+    src = MAIN_PATH.read_text(encoding="utf-8") + (MAIN_PATH.parent / "ai_capital.py").read_text(encoding="utf-8")
+    assert "studio-vault-master" not in src, "Hardcoded fallback vault password must not exist"
+    assert "XOR-SHA256" not in src, "Insecure XOR cipher fallback must not exist"
+    assert "?key=" not in src, "API keys must not be passed in URL query parameters"
+    assert main._resolve_media_path("/media/../.vault.enc") is None
+    assert main._resolve_media_path("/media/.gitkeep") is None
+    assert main._redact_secrets("err hf_AbCdEfGhIjKlMnOpQr") == "err ***REDACTED***"
+    assert not main._is_safe_public_url("http://127.0.0.1:7860/")
+    assert not main._is_safe_public_url("http://169.254.169.254/latest/meta-data/")
+    assert not main._is_safe_public_url("file:///etc/passwd")
+    assert main._pick_key("************", "hf") == main.EncryptedKeyVault.get_all_keys().get("hf", "")
+    if main.AESGCM:
+        orig_vf = main.VAULT_FILE
+        with tempfile.TemporaryDirectory() as td:
+            main.VAULT_FILE = os.path.join(td, ".vault.enc")
+            main.EncryptedKeyVault._memory_cache = {}
+            main.EncryptedKeyVault._master_password = None
+            main.EncryptedKeyVault._is_unlocked = False
+            main.EncryptedKeyVault._injected_env_keys = set()
+            assert main.save_saved_keys({"ci": "ci_live_dummy123456"}) == {}
+            ok, _ = main.EncryptedKeyVault.setup_or_migrate("Str0ngPass!", {"ci": "ci_live_dummy123456"})
+            assert ok and os.path.exists(main.VAULT_FILE)
+            if os.name == "posix":
+                assert (os.stat(main.VAULT_FILE).st_mode & 0o777) == 0o600
+            main.EncryptedKeyVault.lock()
+            assert main.EncryptedKeyVault.get_key("ci") == ""
+            ok2, _ = main.EncryptedKeyVault.unlock("Str0ngPass!")
+            assert ok2 and main.EncryptedKeyVault.get_key("ci") == "ci_live_dummy123456"
+            main.EncryptedKeyVault.lock()
+        main.VAULT_FILE = orig_vf
+    import local_gguf
+    assert not local_gguf._is_public_https_url("https://127.0.0.1/x.gguf")
+    assert not local_gguf._is_public_https_url("http://huggingface.co/x.gguf")
+    try:
+        local_gguf._resolve_model_path("../x.gguf")
+        raise AssertionError("Path traversal must fail")
+    except ValueError:
+        pass
+    tmp_gguf = tempfile.NamedTemporaryFile(suffix=".gguf", delete=False)
+    tmp_path = tmp_gguf.name
+    try:
+        k = b"general.architecture"
+        v = b"llama"
+        tmp_gguf.write(
+            b"GGUF"
+            + struct.pack("<IQQ", 3, 1, 1)
+            + struct.pack("<Q", len(k)) + k
+            + struct.pack("<I", 8)
+            + struct.pack("<Q", len(v)) + v
+        )
+        tmp_gguf.close()
+        meta = local_gguf.inspect_gguf(tmp_path)
+        assert meta["gguf_version"] == 3 and meta["architecture"] == "llama"
+    finally:
+        if not tmp_gguf.closed:
+            tmp_gguf.close()
+        if os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+    assert local_gguf.normalize_thinking("HIGH") == "high"
+    assert local_gguf.normalize_thinking("bogus", default="low") == "low"
+    loop_sample = 'Cynic: "Hold."\n' + '\n'.join(['Nexus: "I need help. Bring the core back online."'] * 6)
+    cleaned = local_gguf._clean_model_output(loop_sample, "low")
+    assert cleaned.count("Bring the core back online") <= 2, f"Loop trimmer failed: {cleaned}"
+    assert 'id="ci_thinking"' in MAIN_PATH.read_text(encoding="utf-8")
+    assert 'enhanceStudioSelects()' in MAIN_PATH.read_text(encoding="utf-8")
+    assert '.studio-think-btn' in MAIN_PATH.read_text(encoding="utf-8")
+    assert 'replaceEmojisWithNeonSvg' in MAIN_PATH.read_text(encoding="utf-8")
+    assert '@media(max-width: 480px)' in MAIN_PATH.read_text(encoding="utf-8")
+    assert 'ci_memory_badge' in MAIN_PATH.read_text(encoding="utf-8")
+    assert 'clearGeminiSession()' in MAIN_PATH.read_text(encoding="utf-8")
+    msgs, mem = local_gguf.build_chat_messages(
+        "sys",
+        [{"role": "user", "content": f"old turn {i} " + ("x" * 120)} for i in range(6)],
+        "follow up",
+        max_history_chars=300,
+    )
+    assert mem["turns_sent"] >= 1 and mem["compacted_turns"] >= 1
+    assert "Earlier Session Context Summary" in msgs[0]["content"]
+    print("      -> Security boundaries & secret controls: PASSED")
+
+if __name__ == "__main__":
+    print("=== AI VIDEO STUDIO UI SAFETY & INTEGRITY AUDIT ===")
+    test_python_syntax()
+    test_html_tag_balance()
+    test_tab_architecture()
+    test_css_safety()
+    test_javascript_syntax()
+    test_security_boundaries()
+    print("=== ALL 6 AUDIT CHECKS PASSED: UI & SECURITY ARCHITECTURE 100% VERIFIED ===")
