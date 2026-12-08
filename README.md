@@ -107,7 +107,7 @@ graph TD
 - **Neuron Accounting Formula:**
   $$\text{Neurons}_{\text{total}} = (\text{Tokens}_{\text{in}} \times 1.0) + (\text{Tokens}_{\text{out}} \times 2.0)$$
 - **Shielded Protection:** Prevents provider bans and temporary lockouts by monitoring Groq OTPM (1,000 output tokens/min buffer) and Google AI Studio RPM (15 RPM).
-- **Persistent Audit Trail:** Automatically writes transaction receipts to `.capital_ledger.json`.
+- **Persistent Totals:** Cumulative Neuron usage and anti-throttle block counts are written to `.capital_ledger.json` (the last 200 transactions stay in memory for the dashboard).
 
 ### 2. 🎥 Real Image-to-Video (I2V)
 - **Wan 2.1 (Wan-AI/Wan2.1-I2V-14B & 1.3B):** State-of-the-art cinematic image animation running directly on Hugging Face Pro ZeroGPU A100 clusters.
@@ -128,7 +128,7 @@ graph TD
 - **Keyless Zero-Cost Execution:** Unlimited inference with zero mandatory API tokens, with optional high-res key support.
 
 ### 6. 🔐 Hardware-Grade AES-256-GCM Vault & AI-API Modal Enclave
-- **AES-256-GCM Hardware-Grade Security:** Credentials stored encrypted on-device in `.vault.enc` using AES-256-GCM with PBKDF2-HMAC-SHA256 (100,000 iterations) and master password lock.
+- **AES-256-GCM Hardware-Grade Security:** Credentials stored encrypted on-device in `.vault.enc` using AES-256-GCM with PBKDF2-HMAC-SHA256 (600,000 iterations) and master password lock.
 - **Irreversible Star Masking:** Zero eye icon leaks. Pasted keys are immediately overridden to `************`, preventing DOM or browser previews.
 - **Dedicated [ 🔐 AI-API ] Modal:** 60fps smoothly animated glassmorphic modal for unlocking, staging, testing, and saving credentials with individual master password protection.
 - **Micro-Controls:** ✏️ Replace/clear key for fresh entry, ⚡ Instant remote API verification, 🔒 Lock vault on demand.
@@ -154,7 +154,11 @@ graph TD
 ## 🛠️ Quick Start
 
 ### 1. Prerequisites & Installation
-Ensure Python 3.10+ is installed (native Linux or Termux PRoot Ubuntu):
+Python 3.10+ is required.
+
+**Windows (recommended):** run `scripts\setup.ps1` once, then launch **Start AI Video Studio.bat** (or the Desktop shortcut it creates). Setup uses prebuilt CPU wheels for `llama-cpp-python`, so no Visual Studio build is needed. Details: `docs/LOCAL_DEPLOYMENT.md`.
+
+**Linux / Termux PRoot Ubuntu:**
 ```bash
 git clone https://github.com/motherskitchenblr2/-AI-Video-Studio-Production-Tier-.git
 cd -AI-Video-Studio-Production-Tier-
@@ -166,14 +170,13 @@ Start the server and open the web dashboard:
 - Click the **[ 🔐 AI-API ]** button in the top navigation bar to open the Encrypted Credential Vault.
 - Enter your **Master Password** to initialize the hardware-grade AES-256-GCM enclave (`.vault.enc`).
 - Paste your API keys (Hugging Face Pro, Google AI Studio, Groq, OpenRouter, CheaperInference). Keys are immediately and irreversibly masked as `************`.
-- Click **💾 Save & Encrypt**. Credentials are encrypted at rest with AES-256-GCM and PBKDF2-HMAC-SHA256 (100,000 iterations).
+- Click **💾 Save & Encrypt**. Credentials are encrypted at rest with AES-256-GCM and PBKDF2-HMAC-SHA256 (600,000 iterations).
 *(Note: `.vault.enc` is strictly excluded by `.gitignore` and never committed).*
 
 ### 3. Start the Server
-Launch the application:
-```bash
-python3 main.py
-```
+- **Windows:** run `Start AI Video Studio.bat` (it sets UTF-8 and opens the browser), or `python main.py`.
+- **Linux / Termux:** `python3 main.py` (on a POSIX console that prints the banner; set `PYTHONUTF8=1` if your terminal is not UTF-8).
+
 Open your browser and navigate to:
 ```
 http://127.0.0.1:7860
@@ -201,7 +204,7 @@ http://127.0.0.1:7860
 
 - **Zero Secret Exposure:** API credentials reside exclusively in local storage or Dopbase secret injection; no plaintext keys are logged or pushed to git.
 - **Quota Self-Defense:** The Anti-Throttle Shield eliminates HTTP 429 rate-limit penalties by enforcing a strict 85% utilization ceiling.
-- **Audit Compliance:** Every transaction is permanently recorded with timestamp, model ID, neuron breakdown, and status in `.capital_ledger.json`.
+- **Usage Accounting:** Cumulative Neuron totals and block counts persist in `.capital_ledger.json`; per-transaction receipts are kept in memory for the live dashboard.
 
 ---
 

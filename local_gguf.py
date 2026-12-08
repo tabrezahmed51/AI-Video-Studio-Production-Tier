@@ -68,6 +68,7 @@ PRESET_MODELS = [
 
 _SAFE_NAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 _ENGINE_LOCK = threading.RLock()
+_INSTALL_LOCK = threading.Lock()
 _ACTIVE_MODEL = {"path": None, "llm": None}
 
 THINKING_LEVELS = ("off", "low", "medium", "high")
@@ -251,6 +252,20 @@ def _is_public_https_url(url: str) -> bool:
         return False
 
 
+class _GuardedRedirect(urllib.request.HTTPRedirectHandler):
+    """Revalidates each redirect hop so a 302 cannot target a private address."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        newurl = urllib.parse.urljoin(req.full_url, newurl)
+        if not _is_public_https_url(newurl):
+            raise urllib.error.HTTPError(newurl, code, "Blocked unsafe redirect target", headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+# shortcut: host is resolved again at connect time (DNS rebinding window); pin the IP if needed.
+_SAFE_OPENER = urllib.request.build_opener(_GuardedRedirect())
+
+
 def _read_gguf_str(f) -> str:
     (n,) = struct.unpack("<Q", f.read(8))
     if n > 1_048_576:
@@ -363,7 +378,7 @@ def _stream_download_gguf(url: str, dest_name: str, headers: dict = None) -> dic
     req = urllib.request.Request(url, headers=req_headers)
     total = 0
     try:
-        with urllib.request.urlopen(req, timeout=60) as r:
+        with _SAFE_OPENER.open(req, timeout=60) as r:
             first4 = r.read(4)
             if first4 != GGUF_MAGIC:
                 raise ValueError("Downloaded stream is not a valid GGUF binary (bad magic bytes).")
@@ -609,26 +624,31 @@ def run_gguf_chat(
 
 def install_embedded_engine() -> tuple[bool, str]:
     """Cross-platform installer for in-process llama-cpp-python (no external daemon)."""
+    if not _INSTALL_LOCK.acquire(blocking=False):
+        return False, "Engine build already in progress."
     try:
-        import llama_cpp
-        return True, f"Embedded GGUF runtime already active ({getattr(llama_cpp, '__version__', 'ok')})."
-    except ImportError:
-        pass
+        try:
+            import llama_cpp
+            return True, f"Embedded GGUF runtime already active ({getattr(llama_cpp, '__version__', 'ok')})."
+        except ImportError:
+            pass
 
-    env = os.environ.copy()
-    # Prefer system /usr/bin on PRoot Ubuntu so Termux cmake doesn't shadow Ubuntu cmake
-    if os.path.exists("/usr/bin"):
-        env["PATH"] = f"/usr/local/bin:/usr/bin:/bin:{env.get('PATH', '')}"
-    # ponytail: cap C++ build parallelism at 2 to avoid OOM on 8GB/mobile hosts; raise CMAKE_BUILD_PARALLEL_LEVEL env to override
-    env.setdefault("CMAKE_BUILD_PARALLEL_LEVEL", "2")
-    env.setdefault("MAKEFLAGS", "-j2")
-    cmd = [
-        sys.executable, "-m", "pip", "install", "--break-system-packages",
-        "--extra-index-url", "https://abetlen.github.io/llama-cpp-python/whl/cpu",
-        "llama-cpp-python",
-    ]
-    res = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=600)
-    if res.returncode == 0:
-        return True, "Embedded llama-cpp-python C++ runtime built & ready for offline GGUF inference."
-    tail = (res.stderr or res.stdout or "").strip()[-400:]
-    return False, f"Engine build failed: {tail}"
+        env = os.environ.copy()
+        # Prefer system /usr/bin on PRoot Ubuntu so Termux cmake doesn't shadow Ubuntu cmake
+        if os.path.exists("/usr/bin"):
+            env["PATH"] = f"/usr/local/bin:/usr/bin:/bin:{env.get('PATH', '')}"
+        # ponytail: cap C++ build parallelism at 2 to avoid OOM on 8GB/mobile hosts; raise CMAKE_BUILD_PARALLEL_LEVEL env to override
+        env.setdefault("CMAKE_BUILD_PARALLEL_LEVEL", "2")
+        env.setdefault("MAKEFLAGS", "-j2")
+        cmd = [
+            sys.executable, "-m", "pip", "install", "--break-system-packages",
+            "--extra-index-url", "https://abetlen.github.io/llama-cpp-python/whl/cpu",
+            "llama-cpp-python",
+        ]
+        res = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=600)
+        if res.returncode == 0:
+            return True, "Embedded llama-cpp-python C++ runtime built & ready for offline GGUF inference."
+        tail = (res.stderr or res.stdout or "").strip()[-400:]
+        return False, f"Engine build failed: {tail}"
+    finally:
+        _INSTALL_LOCK.release()
