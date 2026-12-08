@@ -11,6 +11,8 @@ import struct
 import subprocess
 import tempfile
 import os
+import urllib.error
+import urllib.request
 from pathlib import Path
 from html.parser import HTMLParser
 
@@ -120,6 +122,21 @@ def test_security_boundaries():
     assert "?key=" not in src, "API keys must not be passed in URL query parameters"
     assert main._resolve_media_path("/media/../.vault.enc") is None
     assert main._resolve_media_path("/media/.gitkeep") is None
+    probe = os.path.join(main.MEDIA_DIR, "audit_probe.tmp")
+    with open(probe, "w") as f:
+        f.write("x")
+    try:
+        assert main._resolve_media_path("/media/audit_probe.tmp") == os.path.realpath(probe)
+        assert main._resolve_media_path("/media/../media_evil/audit_probe.tmp") is None
+    finally:
+        if os.path.exists(probe):
+            os.unlink(probe)
+    for bad_url in ("http://127.0.0.1:7860/", "file:///etc/passwd", "https://exa mple.com/x"):
+        try:
+            main._read_bounded_url(bad_url)
+            raise AssertionError(f"Unsafe URL must be rejected: {bad_url}")
+        except ValueError:
+            pass
     assert main._redact_secrets("err hf_AbCdEfGhIjKlMnOpQr") == "err ***REDACTED***"
     assert not main._is_safe_public_url("http://127.0.0.1:7860/")
     assert not main._is_safe_public_url("http://169.254.169.254/latest/meta-data/")
@@ -133,9 +150,11 @@ def test_security_boundaries():
             main.EncryptedKeyVault._master_password = None
             main.EncryptedKeyVault._is_unlocked = False
             main.EncryptedKeyVault._injected_env_keys = set()
+            assert not main._vault_setup_blocked()
             assert main.save_saved_keys({"ci": "ci_live_dummy123456"}) == {}
             ok, _ = main.EncryptedKeyVault.setup_or_migrate("Str0ngPass!", {"ci": "ci_live_dummy123456"})
             assert ok and os.path.exists(main.VAULT_FILE)
+            assert main._vault_setup_blocked(), "Setup must not replace an existing vault"
             if os.name == "posix":
                 assert (os.stat(main.VAULT_FILE).st_mode & 0o777) == 0o600
             main.EncryptedKeyVault.lock()
@@ -147,6 +166,14 @@ def test_security_boundaries():
     import local_gguf
     assert not local_gguf._is_public_https_url("https://127.0.0.1/x.gguf")
     assert not local_gguf._is_public_https_url("http://huggingface.co/x.gguf")
+    for guard, bad_url in ((main._GuardedRedirect(), "http://127.0.0.1:7860/"),
+                           (local_gguf._GuardedRedirect(), "https://127.0.0.1/x.gguf")):
+        try:
+            guard.redirect_request(urllib.request.Request("https://example.com/x"), None, 302, "Found", {}, bad_url)
+            raise AssertionError(f"Redirect to a private address must be blocked: {bad_url}")
+        except urllib.error.HTTPError:
+            pass
+    assert len({main._media_name("x", ".bin") for _ in range(20)}) == 20, "Media filenames must not collide"
     try:
         local_gguf._resolve_model_path("../x.gguf")
         raise AssertionError("Path traversal must fail")

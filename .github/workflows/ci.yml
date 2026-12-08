@@ -20,5 +20,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+      - name: Install runtime dependencies
+        run: pip install cryptography Pillow gradio_client google-genai
+      - name: Import smoke test
+        run: python -c "import main, ai_capital, local_gguf"
       - name: Run UI & Python safety verification
         run: python3 verify_ui_safety.py

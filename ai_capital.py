@@ -102,13 +102,15 @@ class NeuronLedger:
                 pass
 
     def _save_ledger(self):
+        tmp_file = LEDGER_FILE + ".tmp"
         try:
-            with open(LEDGER_FILE, "w") as f:
+            with open(tmp_file, "w") as f:
                 json.dump({
                     "total_neurons": self.total_neurons_processed,
                     "blocks_prevented": self.throttled_blocks_prevented,
                     "last_updated": time.time()
                 }, f)
+            os.replace(tmp_file, LEDGER_FILE)
         except Exception:
             pass
 
@@ -182,7 +184,7 @@ class NeuronLedger:
         provider_stats = {}
         for p, limits in self.provider_limits.items():
             rpm, npm = self.get_sliding_window_usage(p)
-            in_cooldown = p in self.cooldowns and now < self.cooldowns[p]
+            in_cooldown = self.cooldowns.get(p, 0) > now
             cooldown_left = int(self.cooldowns[p] - now) if in_cooldown else 0
             
             rpm_pct = min(100, int((rpm / limits["max_rpm"]) * 100))

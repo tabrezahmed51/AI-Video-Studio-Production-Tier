@@ -26,7 +26,6 @@ import ipaddress
 import re
 import secrets
 import socket
-from pathlib import Path
 
 try:
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -112,9 +111,13 @@ class EncryptedKeyVault:
             "verifier": cls._compute_verifier(password, salt, cls.KDF_ITERATIONS),
             "configured_providers": [k for k, v in keys_dict.items() if v]
         }
-        fd = os.open(VAULT_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        tmp_file = VAULT_FILE + ".tmp"
+        fd = os.open(tmp_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "w") as f:
             json.dump(vault_record, f, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_file, VAULT_FILE)
         cls._memory_cache = keys_dict.copy()
         cls._master_password = password
         cls._is_unlocked = True
@@ -351,10 +354,11 @@ def _resolve_media_path(url_or_rel):
     rel = urllib.parse.unquote(rel.split("?", 1)[0]).lstrip("/")
     if not rel or rel.startswith("."):
         return None
-    media_root = Path(MEDIA_DIR).resolve()
-    cand = (media_root / rel).resolve()
-    if cand.is_relative_to(media_root) and cand.is_file() and not cand.name.startswith("."):
-        return str(cand)
+    media_root = os.path.realpath(MEDIA_DIR)
+    cand = os.path.realpath(os.path.join(media_root, rel))
+    # realpath + startswith is the normalization/safe-access pattern CodeQL accepts.
+    if cand.startswith(media_root + os.sep) and os.path.isfile(cand) and not os.path.basename(cand).startswith("."):
+        return cand
     return None
 
 def _is_safe_public_url(url):
@@ -371,15 +375,32 @@ def _is_safe_public_url(url):
     except Exception:
         return False
 
-def _read_bounded_url(url, timeout=15, max_bytes=15 * 1024 * 1024):
-    if not _is_safe_public_url(url):
-        raise ValueError("Blocked unsafe or private network URL.")
-    req = urllib.request.Request(url, headers={"User-Agent": "AIVideoStudio/2.0"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        data = r.read(max_bytes + 1)
-    if len(data) > max_bytes:
-        raise ValueError("Remote media exceeds 15MB safety limit.")
-    return data
+class _GuardedRedirect(urllib.request.HTTPRedirectHandler):
+    """Revalidates every redirect hop so a 302 cannot slip past the SSRF guard."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        newurl = urllib.parse.urljoin(req.full_url, newurl)
+        if not _is_safe_public_url(newurl):
+            raise urllib.error.HTTPError(newurl, code, "Blocked unsafe redirect target", headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+# shortcut: the host is resolved again at connect time, so DNS rebinding between the
+# check and the connect is still possible; pin to the resolved IP if that threat matters.
+_SAFE_OPENER = urllib.request.build_opener(_GuardedRedirect())
+
+def _read_bounded_url(url, timeout=15, max_bytes=15 * 1024 * 1024, headers=None):
+    # A positive re.fullmatch branch is the sanitizer shape CodeQL accepts; the nested
+    # check then enforces the public-network policy before any socket is opened.
+    if re.fullmatch(r"https?://[^\s<>\"'`\\\x00-\x1f]+", url):
+        if not _is_safe_public_url(url):
+            raise ValueError("Blocked unsafe or private network URL.")
+        req = urllib.request.Request(url, headers={"User-Agent": "AIVideoStudio/2.0", **(headers or {})})
+        with _SAFE_OPENER.open(req, timeout=timeout) as r:
+            data = r.read(max_bytes + 1)
+        if len(data) > max_bytes:
+            raise ValueError("Remote media exceeds 15MB safety limit.")
+        return data
+    raise ValueError("Blocked malformed URL.")
 
 def get_hf_client(space_id, token):
     t = token.strip() if token else None
@@ -474,9 +495,7 @@ def _download_openai_image_bytes(img_resp):
     if img_obj.get("b64_json"):
         return base64.b64decode(img_obj["b64_json"])
     if img_obj.get("url"):
-        req = urllib.request.Request(img_obj["url"], headers={"User-Agent": "AIVideoStudio/2.0"})
-        with urllib.request.urlopen(req, timeout=30) as r:
-            return r.read()
+        return _read_bounded_url(img_obj["url"], timeout=30)
     return None
 
 HTML_PAGE = """<!DOCTYPE html>
@@ -6399,6 +6418,14 @@ setInterval(updateHFZeroGPUClock, 1000);
 </html>
 """
 
+def _media_name(prefix, ext):
+    """Unique media filename; the token stops same-second requests overwriting each other."""
+    return f"{prefix}_{int(time.time())}_{secrets.token_hex(6)}{ext}"
+
+def _vault_setup_blocked():
+    """Setup initializes only; it never replaces an existing vault."""
+    return EncryptedKeyVault.is_initialized()
+
 def save_b64_file(b64_string, prefix="upload", ext=".bin"):
     """Decodes data URL or plain base64 to a real local file."""
     if not b64_string:
@@ -6421,7 +6448,7 @@ def save_b64_file(b64_string, prefix="upload", ext=".bin"):
         encoded += "=" * (4 - pad)
     
     file_bytes = base64.b64decode(encoded)
-    target_path = os.path.join(MEDIA_DIR, f"{prefix}_{int(time.time()*1000)}{ext}")
+    target_path = os.path.join(MEDIA_DIR, _media_name(prefix, ext))
     with open(target_path, "wb") as f:
         f.write(file_bytes)
     return target_path
@@ -6530,6 +6557,9 @@ class RealVideoStudioHandler(http.server.BaseHTTPRequestHandler):
         except Exception as e:
             self.send_json({"error": f"Invalid JSON payload: {str(e)}"}, 400)
             return
+        if not isinstance(data, dict):
+            self.send_json({"error": "JSON body must be an object."}, 400)
+            return
 
         if self.path == "/api/i2v_real":
             self.handle_real_i2v(data)
@@ -6577,7 +6607,7 @@ class RealVideoStudioHandler(http.server.BaseHTTPRequestHandler):
             self.handle_backgate_upgrade(data)
         elif self.path == "/api/vault/setup":
             # Setup only creates a new vault; an existing one is never replaced here.
-            if EncryptedKeyVault.is_initialized():
+            if _vault_setup_blocked():
                 self.send_json({
                     "success": False,
                     "message": "Vault already initialized. Unlock it with the master password and use Save to update credentials.",
@@ -6734,7 +6764,7 @@ class RealVideoStudioHandler(http.server.BaseHTTPRequestHandler):
                 img_resp = _openai_request("https://api.cheaperinference.com/v1", ci_key, "/images/generations", {
                     "model": model, "prompt": aligned_prompt, "n": 1
                 }, timeout=60)
-                dest_filename = f"ci_edit_{int(time.time()*1000)}{target_ext}"
+                dest_filename = _media_name("ci_edit", target_ext)
                 dest_path = os.path.join(MEDIA_DIR, dest_filename)
                 img_raw_bytes = _download_openai_image_bytes(img_resp)
 
@@ -6788,13 +6818,13 @@ class RealVideoStudioHandler(http.server.BaseHTTPRequestHandler):
 
             if provider == "pollinations_video":
                 safe_p = urllib.parse.quote(prompt or "cinematic video")
-                dest_file = os.path.join(MEDIA_DIR, f"polli_vid_{int(time.time())}.mp4")
+                dest_file = os.path.join(MEDIA_DIR, _media_name("polli_vid", ".mp4"))
                 try:
                     # 1. Resolve or synthesize keyframe image
                     frame1_path = image_path
                     if not frame1_path or not os.path.exists(frame1_path):
                         polli_img_url = f"https://image.pollinations.ai/prompt/{safe_p}?width=1024&height=576&nologo=true"
-                        frame1_path = os.path.join(MEDIA_DIR, f"polli_frame_{int(time.time())}.jpg")
+                        frame1_path = os.path.join(MEDIA_DIR, _media_name("polli_frame", ".jpg"))
                         req_img = urllib.request.Request(polli_img_url, headers={"User-Agent": "AIVideoStudio/2.0"})
                         with urllib.request.urlopen(req_img, timeout=25) as r:
                             with open(frame1_path, "wb") as f_out:
@@ -6850,7 +6880,7 @@ class RealVideoStudioHandler(http.server.BaseHTTPRequestHandler):
 
                 elapsed = round(time.time() - start_calc, 1)
                 if result_path and os.path.exists(result_path):
-                    dest_file = os.path.join(MEDIA_DIR, f"user_ltx_{int(time.time())}.mp4")
+                    dest_file = os.path.join(MEDIA_DIR, _media_name("user_ltx", ".mp4"))
                     shutil.copyfile(result_path, dest_file)
                     self.send_json({
                         "video_url": f"/media/{os.path.basename(dest_file)}",
@@ -6940,7 +6970,7 @@ class RealVideoStudioHandler(http.server.BaseHTTPRequestHandler):
                 if not result_path:
                     raise RuntimeError("No video file generated by the cloud GPU worker.")
 
-                dest_file = os.path.join(MEDIA_DIR, f"video_{int(time.time())}.mp4")
+                dest_file = os.path.join(MEDIA_DIR, _media_name("video", ".mp4"))
                 shutil.copyfile(result_path, dest_file)
                 self.send_json({"video_url": f"/media/{os.path.basename(dest_file)}"})
                 return
@@ -6969,7 +6999,7 @@ class RealVideoStudioHandler(http.server.BaseHTTPRequestHandler):
                     return
                 
                 generated_video = operation.response.generated_videos[0]
-                dest_file = os.path.join(MEDIA_DIR, f"veo_{int(time.time())}.mp4")
+                dest_file = os.path.join(MEDIA_DIR, _media_name("veo", ".mp4"))
                 generated_video.video.save(dest_file)
                 self.send_json({"video_url": f"/media/{os.path.basename(dest_file)}"})
 
@@ -7013,10 +7043,10 @@ class RealVideoStudioHandler(http.server.BaseHTTPRequestHandler):
             if not raw_path or not os.path.exists(raw_path):
                 raise RuntimeError("Failed to generate avatar video motion.")
 
-            dest_file = os.path.join(MEDIA_DIR, f"avatar_{int(time.time())}.mp4")
+            dest_file = os.path.join(MEDIA_DIR, _media_name("avatar", ".mp4"))
 
             # Multiplex audio track with video via ffmpeg if audio exists
-            if os.path.exists(audio_path):
+            if audio_path and os.path.exists(audio_path):
                 cmd = ["ffmpeg", "-y", "-i", raw_path, "-i", audio_path, "-c:v", "copy", "-c:a", "aac", "-shortest", dest_file]
                 subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 if not os.path.exists(dest_file):
@@ -7147,12 +7177,13 @@ class RealVideoStudioHandler(http.server.BaseHTTPRequestHandler):
                 img_resp = _openai_request(ci_base, key, "/images/generations", {
                     "model": target_model, "prompt": prompt or "cinematic portrait, ultra high quality", "n": 1
                 }, timeout=60)
-                dest_filename = f"ci_gen_{int(time.time()*1000)}.jpg"
+                dest_filename = _media_name("ci_gen", ".jpg")
                 dest_path = os.path.join(MEDIA_DIR, dest_filename)
                 img_bytes = _download_openai_image_bytes(img_resp)
-                if img_bytes:
-                    with open(dest_path, "wb") as f:
-                        f.write(img_bytes)
+                if not img_bytes:
+                    raise RuntimeError(f"{target_model} returned no image bytes.")
+                with open(dest_path, "wb") as f:
+                    f.write(img_bytes)
                 return dest_filename
 
             # Route image models to images.generate (or handle_image_edit if reference image is attached)
@@ -7408,7 +7439,7 @@ class RealVideoStudioHandler(http.server.BaseHTTPRequestHandler):
             try:
                 print(f"[Frame1] Synthesizing true {w}x{h} ({aspect_label}) via FLUX.1-schnell ZeroGPU [{raw_fmt.upper()}]...")
                 file_path = _predict_flux(hf_token, prompt, w, h, seed)
-                filename = f"frame_{int(time.time())}{target_ext}"
+                filename = _media_name("frame", target_ext)
                 dest_path = os.path.join(MEDIA_DIR, filename)
                 _save_formatted_image(dest_path, raw_fmt, src_path=file_path)
                 self.send_json({
@@ -7437,11 +7468,9 @@ class RealVideoStudioHandler(http.server.BaseHTTPRequestHandler):
             img_url = f"https://image.pollinations.ai/prompt/{safe_prompt}?width={w}&height={h}&nologo=true{seed_param}"
 
         try:
-            req = urllib.request.Request(img_url, headers=headers)
-            with urllib.request.urlopen(req, timeout=30) as r:
-                img_bytes = r.read()
+            img_bytes = _read_bounded_url(img_url, timeout=30, headers=headers)
 
-            filename = f"pollinations_{int(time.time())}{target_ext}"
+            filename = _media_name("pollinations", target_ext)
             file_path = os.path.join(MEDIA_DIR, filename)
             _save_formatted_image(file_path, raw_fmt, img_bytes=img_bytes)
 
@@ -7463,7 +7492,7 @@ class RealVideoStudioHandler(http.server.BaseHTTPRequestHandler):
                     try:
                         print(f"[Frame1] Failover: Synthesizing true {w}x{h} via FLUX.1-schnell ZeroGPU...")
                         file_path = _predict_flux(hf_token, prompt, w, h, seed)
-                        filename = f"flux_failover_{int(time.time())}{target_ext}"
+                        filename = _media_name("flux_failover", target_ext)
                         dest_path = os.path.join(MEDIA_DIR, filename)
                         _save_formatted_image(dest_path, raw_fmt, src_path=file_path)
                         self.send_json({
@@ -7481,7 +7510,7 @@ class RealVideoStudioHandler(http.server.BaseHTTPRequestHandler):
                         print(f"[Frame1] FLUX failover warning: {fo_err}")
 
                 # Failover 2: CheaperInference Nano-Banana
-                ci_key = (data.get("api_key") or saved.get("ci") or os.environ.get("CHEAPER_API_KEY") or "").strip()
+                ci_key = _pick_key("", "ci", "CHEAPER_API_KEY")
                 if ci_key:
                     try:
                         print(f"[Frame1] Failover: Synthesizing via CheaperInference nano-banana...")
@@ -7490,7 +7519,7 @@ class RealVideoStudioHandler(http.server.BaseHTTPRequestHandler):
                         }, timeout=60)
                         img_raw_bytes = _download_openai_image_bytes(img_resp)
                         if img_raw_bytes:
-                            filename = f"ci_failover_{int(time.time())}{target_ext}"
+                            filename = _media_name("ci_failover", target_ext)
                             _save_formatted_image(os.path.join(MEDIA_DIR, filename), raw_fmt, img_bytes=img_raw_bytes)
                             self.send_json({
                                 "success": True,
