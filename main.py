@@ -5639,7 +5639,7 @@ function getDefaultThinkingForModel(val) {
   if (['nano-banana', 'nano-banana-2', 'nano-banana-pro', 'gpt-image-2', 'seedance-2.0', 'grok-imagine', 'pollinations-flux'].includes(m) || m.includes('banana') || m.includes('image')) {
     return { level: 'off', label: 'visual default' };
   }
-  if (m.includes('pro') || m.includes('reason') || m.includes('thinking') || /\bo[134]\b/.test(m)) {
+  if (m.includes('pro') || m.includes('reason') || m.includes('thinking') || /\\bo[134]\\b/.test(m)) {
     return { level: 'high', label: 'cloud deep default' };
   }
   return { level: 'medium', label: 'cloud default' };
@@ -5704,7 +5704,7 @@ window.ciChatHistory = [];
 
 function stripModelMetaFooter(txt) {
   const s = String(txt || '');
-  const idx = s.lastIndexOf('\n\n*(');
+  const idx = s.lastIndexOf('\\n\\n*(');
   if (idx !== -1 && /(Embedded Offline GGUF|Offline GGUF Fallback)/i.test(s.slice(idx))) {
     return s.slice(0, idx).trim();
   }
@@ -6507,11 +6507,13 @@ function toggleLayout() {
   applyLayout(document.body.classList.contains('layout-horizontal') ? 'vertical' : 'horizontal');
 }
 
-try {
-  applyLayout(localStorage.getItem('avs_layout') || 'vertical');
-} catch (e) {
-  applyLayout('vertical');
+function initialLayout() {
+  const forced = /[?&]layout=(horizontal|vertical)/.exec(location.search);
+  if (forced) return forced[1];
+  try { return localStorage.getItem('avs_layout') || 'vertical'; } catch (e) { return 'vertical'; }
 }
+
+applyLayout(initialLayout());
 
 // Initialize ZeroGPU Clock & Quota at startup
 renderHFZeroGPUBars();
@@ -6584,6 +6586,8 @@ class RealVideoStudioHandler(http.server.BaseHTTPRequestHandler):
         if not self._is_trusted_local_request():
             self.send_error(403, "Forbidden origin or host")
             return
+        # Query strings are UI hints only (?layout=horizontal); routing never uses them.
+        self.path = self.path.split("?", 1)[0]
         if self.path == "/" or self.path == "/index.html":
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")

@@ -108,15 +108,19 @@ def test_css_safety():
 
 def test_javascript_syntax():
     print("[5/5] Testing JavaScript syntax inside script tags...")
-    text = MAIN_PATH.read_text(encoding="utf-8")
-    scripts = re.findall(r'<script>(.*?)</script>', text, re.DOTALL)
-    assert scripts, "No <script> tags found in main.py"
+    # Validate the string the server actually sends: reading main.py as text hides
+    # escapes Python turns into real characters (a literal '\n' inside a JS string).
+    sys.path.insert(0, str(MAIN_PATH.parent))
+    import main
+    scripts = re.findall(r'<script>(.*?)</script>', main.HTML_PAGE, re.DOTALL | re.IGNORECASE)
+    assert scripts, "No <script> tags found in HTML_PAGE"
     
     tmp_js = Path(__file__).parent / ".test_syntax.js"
     try:
-        tmp_js.write_text(scripts[0], encoding="utf-8")
-        res = subprocess.run(["node", "-c", str(tmp_js)], capture_output=True, text=True)
-        assert res.returncode == 0, f"JS syntax check failed: {res.stderr}"
+        for idx, js in enumerate(scripts):
+            tmp_js.write_text(js, encoding="utf-8")
+            res = subprocess.run(["node", "-c", str(tmp_js)], capture_output=True, text=True)
+            assert res.returncode == 0, f"JS syntax check failed in <script> #{idx}: {res.stderr}"
     finally:
         if tmp_js.exists():
             tmp_js.unlink()
