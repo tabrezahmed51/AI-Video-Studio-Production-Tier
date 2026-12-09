@@ -78,7 +78,17 @@ def test_tab_architecture():
         assert f'id="tab-{tid}"' in text, f"Missing tab container id='tab-{tid}'"
         assert f'data-tab="{tid}"' in text, f"Missing navbar button data-tab='{tid}'"
     
+    # Alternate horizontal shell: sidebar nav + branding header, stacked stays the default.
+    for rule in ("body.layout-horizontal .container", "body.layout-horizontal .tabs",
+                 "body.layout-horizontal .tab-content", "body.layout-horizontal .nav-heading"):
+        assert rule in text, f"Missing horizontal layout rule: {rule}"
+    assert text.count('<div class="nav-heading">Navigation</div>') == 1
+    assert 'id="btn_layout_mode"' in text and 'onclick="toggleLayout()"' in text
+    assert "function toggleLayout()" in text and "function applyLayout(mode)" in text
+    assert "localStorage.getItem('avs_layout') || 'vertical'" in text, "Stacked layout must stay the default"
+
     print(f"      -> All {len(expected_tabs)} tabs mapped and verified in DOM: PASSED")
+    print("      -> Horizontal sidebar layout present; stacked layout unchanged: PASSED")
 
 def test_css_safety():
     print("[4/5] Testing CSS Safety, Brace Balance & Dark Theme Lockdown...")
