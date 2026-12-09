@@ -2413,6 +2413,11 @@ HTML_PAGE = """<!DOCTYPE html>
     grid-row: 2;
     margin: 0;
   }
+  body.layout-horizontal .teleprompter-hud {
+    grid-column: 2;
+    grid-row: 3;
+    margin-top: 18px;
+  }
   @media (max-width: 980px) {
     body.layout-horizontal .container { display: block; max-width: 1040px; }
     body.layout-horizontal header { text-align: center; }
