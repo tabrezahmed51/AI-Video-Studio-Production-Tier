@@ -112,7 +112,7 @@ def test_javascript_syntax():
     # escapes Python turns into real characters (a literal '\n' inside a JS string).
     sys.path.insert(0, str(MAIN_PATH.parent))
     import main
-    scripts = re.findall(r'<script>(.*?)</script>', main.HTML_PAGE, re.DOTALL)
+    scripts = re.findall(r'<script>(.*?)</script>', main.HTML_PAGE, re.DOTALL | re.IGNORECASE)
     assert scripts, "No <script> tags found in HTML_PAGE"
     
     tmp_js = Path(__file__).parent / ".test_syntax.js"
