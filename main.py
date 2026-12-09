@@ -2361,6 +2361,76 @@ HTML_PAGE = """<!DOCTYPE html>
     background: rgba(18, 19, 24, 0.95);
     flex-wrap: wrap;
   }
+  /* Alternate horizontal shell: branding header on top, navigation rail on the left.
+     The stacked layout is the default; everything below is scoped to body.layout-horizontal. */
+  .nav-heading { display: none; }
+  body.layout-horizontal .container {
+    max-width: 1440px;
+    display: grid;
+    grid-template-columns: 252px minmax(0, 1fr);
+    column-gap: 22px;
+    align-items: start;
+  }
+  body.layout-horizontal header {
+    grid-column: 1 / -1;
+    text-align: left;
+    padding: 18px 22px;
+    margin-bottom: 16px;
+  }
+  body.layout-horizontal .metallic-underline-bar { margin-left: 0; }
+  body.layout-horizontal .tabs {
+    grid-column: 1;
+    grid-row: 2;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    margin-bottom: 0;
+    padding: 14px;
+    overflow: visible;
+    position: sticky;
+    top: 16px;
+    background: linear-gradient(180deg, rgba(14, 20, 38, 0.94), rgba(9, 13, 25, 0.97));
+    border: 1px solid var(--card-border, rgba(148, 163, 184, 0.16));
+    border-radius: 16px;
+    box-shadow: 0 20px 45px -15px rgba(0, 0, 0, 0.85);
+  }
+  body.layout-horizontal .tabs .tab-btn {
+    text-align: left;
+    white-space: normal;
+    line-height: 1.3;
+  }
+  body.layout-horizontal .nav-heading {
+    display: block;
+    padding: 2px 6px 8px 6px;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #64748b;
+  }
+  body.layout-horizontal .tab-content {
+    grid-column: 2;
+    grid-row: 2;
+    margin: 0;
+  }
+  @media (max-width: 980px) {
+    body.layout-horizontal .container { display: block; max-width: 1040px; }
+    body.layout-horizontal header { text-align: center; }
+    body.layout-horizontal .metallic-underline-bar { margin-left: auto; }
+    body.layout-horizontal .tabs {
+      flex-direction: row;
+      gap: 8px;
+      padding: 4px 2px 10px 2px;
+      margin-bottom: 20px;
+      overflow-x: auto;
+      position: static;
+      background: none;
+      border: none;
+      box-shadow: none;
+    }
+    body.layout-horizontal .tabs .tab-btn { white-space: nowrap; text-align: center; }
+    body.layout-horizontal .nav-heading { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -2377,6 +2447,10 @@ HTML_PAGE = """<!DOCTYPE html>
         <span class="vault-btn-label">AI-API</span>
         <span class="vault-pill-status" id="vault_nav_status">LOCKED</span>
       </button>
+      <button type="button" class="ai-api-vault-btn" id="btn_layout_mode" onclick="toggleLayout()" aria-label="Toggle sidebar or stacked layout" title="Switch to sidebar layout">
+        <span class="vault-btn-icon">▤</span>
+        <span class="vault-btn-label">Stacked</span>
+      </button>
     </div>
     <h1>🎬 AI Video Studio // Production Tier</h1>
     <div class="metallic-underline-bar"></div>
@@ -2384,6 +2458,7 @@ HTML_PAGE = """<!DOCTYPE html>
   </header>
 
   <div class="tabs">
+    <div class="nav-heading">Navigation</div>
     <button class="tab-btn active" data-tab="capital" onclick="showTab('capital', this)">🧠 AI Capital</button>
     <button class="tab-btn" data-tab="cheaper" onclick="showTab('cheaper', this)">🧠 Gemma 4 2B Agentic Studio</button>
     <button class="tab-btn" data-tab="pollinations" onclick="showTab('pollinations', this)">🌸 Pollinations FLUX</button>
@@ -6407,6 +6482,30 @@ function reloadSpaceEmbed() {
     gradioBox.innerHTML = '<gradio-app src="https://tabrezahmed51-ltx-2-image-audio-to-video.hf.space"></gradio-app>';
   }
   logTeleprompter('SPACE', 'Reloaded LTX-2 Turbo Space Web Component & iFrame.', 'info');
+}
+
+// Alternate horizontal shell: header branding + left navigation rail.
+// The stacked layout stays the default; the choice is remembered per browser.
+function applyLayout(mode) {
+  const horizontal = mode === 'horizontal';
+  document.body.classList.toggle('layout-horizontal', horizontal);
+  try { localStorage.setItem('avs_layout', horizontal ? 'horizontal' : 'vertical'); } catch (e) {}
+  const btn = document.getElementById('btn_layout_mode');
+  if (btn) {
+    const label = btn.querySelector('.vault-btn-label');
+    if (label) label.textContent = horizontal ? 'Sidebar' : 'Stacked';
+    btn.title = horizontal ? 'Switch to stacked layout' : 'Switch to sidebar layout';
+  }
+}
+
+function toggleLayout() {
+  applyLayout(document.body.classList.contains('layout-horizontal') ? 'vertical' : 'horizontal');
+}
+
+try {
+  applyLayout(localStorage.getItem('avs_layout') || 'vertical');
+} catch (e) {
+  applyLayout('vertical');
 }
 
 // Initialize ZeroGPU Clock & Quota at startup
