@@ -176,6 +176,30 @@ def test_security_boundaries():
             ok2, _ = main.EncryptedKeyVault.unlock("Str0ngPass!")
             assert ok2 and main.EncryptedKeyVault.get_key("ci") == "ci_live_dummy123456"
             main.EncryptedKeyVault.lock()
+            # Legacy v1 record: unlock authenticates via AES-GCM decrypt (the v1 verifier
+            # field is never recomputed) and migrates the record to v2 in place.
+            import base64 as _b64, hashlib as _hl, json, secrets as _sec
+            _salt, _nonce = _sec.token_bytes(16), _sec.token_bytes(12)
+            _pw = "legacy-pass-1"
+            _key = _hl.pbkdf2_hmac("sha256", _pw.encode(), _salt, 100000, dklen=32)
+            _ct = main.AESGCM(_key).encrypt(_nonce, b'{"hf": "hf_legacy123456"}', None)
+            _v1 = {"version": 1, "cipher": "AES-256-GCM", "kdf_iters": 100000,
+                   "salt": _b64.b64encode(_salt).decode(), "nonce": _b64.b64encode(_nonce).decode(),
+                   "ciphertext": _b64.b64encode(_ct).decode(),
+                   "verifier": "legacy-v1-verifier-not-recomputed"}
+            with open(main.VAULT_FILE, "w") as _f:
+                json.dump(_v1, _f)
+            main.EncryptedKeyVault._memory_cache = {}
+            main.EncryptedKeyVault._is_unlocked = False
+            ok3, msg3 = main.EncryptedKeyVault.unlock(_pw)
+            assert ok3, msg3
+            assert main.EncryptedKeyVault.get_key("hf") == "hf_legacy123456"
+            with open(main.VAULT_FILE) as _f:
+                assert json.load(_f)["version"] == 2, "v1 vault must migrate to v2 on unlock"
+            main.EncryptedKeyVault.lock()
+            ok4, _ = main.EncryptedKeyVault.unlock(_pw)
+            assert ok4 and main.EncryptedKeyVault.get_key("hf") == "hf_legacy123456"
+            main.EncryptedKeyVault.lock()
         main.VAULT_FILE = orig_vf
     import local_gguf
     assert not local_gguf._is_public_https_url("https://127.0.0.1/x.gguf")
@@ -193,7 +217,22 @@ def test_security_boundaries():
         raise AssertionError("Path traversal must fail")
     except ValueError:
         pass
-    tmp_gguf = tempfile.NamedTemporaryFile(suffix=".gguf", delete=False)
+    # SSRF allowlist: non-allowlist hosts, private IPs and plain HTTP are rejected pre-network.
+    for bad_url in ("https://evil.example/x.gguf", "https://127.0.0.1/x.gguf",
+                    "http://huggingface.co/x.gguf", "https://huggingface.co@evil.example/x.gguf"):
+        try:
+            local_gguf._stream_download_gguf(bad_url, "x.gguf")
+            raise AssertionError(f"SSRF URL must be rejected: {bad_url}")
+        except ValueError:
+            pass
+    # inspect_gguf refuses files outside MODELS_DIR.
+    try:
+        local_gguf.inspect_gguf(os.path.join(tempfile.gettempdir(), "outside.gguf"))
+        raise AssertionError("inspect_gguf outside MODELS_DIR must fail")
+    except ValueError:
+        pass
+    # inspect_gguf only accepts paths inside MODELS_DIR, so stage the fixture there.
+    tmp_gguf = tempfile.NamedTemporaryFile(suffix=".gguf", delete=False, dir=local_gguf.MODELS_DIR)
     tmp_path = tmp_gguf.name
     try:
         k = b"general.architecture"
