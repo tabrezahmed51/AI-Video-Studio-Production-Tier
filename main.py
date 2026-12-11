@@ -2365,80 +2365,221 @@ HTML_PAGE = """<!DOCTYPE html>
     background: rgba(18, 19, 24, 0.95);
     flex-wrap: wrap;
   }
-  /* Alternate horizontal shell: branding header on top, navigation rail on the left.
-     The stacked layout is the default; everything below is scoped to body.layout-horizontal. */
+  /* Alternate horizontal shell: app bar on top, navigation rail on the left.
+     Flat studio surfaces, hairline borders, one accent rule. Stacked stays the default. */
   .nav-heading { display: none; }
+  body.layout-horizontal {
+    --studio-bg: #0a0a0c;
+    --studio-panel: #101014;
+    --studio-raised: #17171c;
+    --studio-line: rgba(255, 255, 255, 0.075);
+    --studio-line-strong: rgba(255, 255, 255, 0.14);
+    --studio-text: #ededf0;
+    --studio-muted: #8b8b95;
+    --studio-hover: rgba(255, 255, 255, 0.05);
+    background: var(--studio-bg) !important;
+    padding: 20px 24px 56px;
+  }
+  body.layout-horizontal .ambient-glow-bg { display: none; }
   body.layout-horizontal .container {
-    max-width: 1440px;
+    max-width: 1560px;
     display: grid;
-    grid-template-columns: 252px minmax(0, 1fr);
-    column-gap: 22px;
+    grid-template-columns: 240px minmax(0, 1fr);
+    column-gap: 24px;
     align-items: start;
   }
+
+  /* App bar: brand left, actions right, one row */
   body.layout-horizontal header {
     grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 24px;
     text-align: left;
-    padding: 18px 22px;
-    margin-bottom: 16px;
+    margin-bottom: 20px;
+    padding: 12px 18px;
+    min-height: 60px;
+    background: var(--studio-panel);
+    border: 1px solid var(--studio-line);
+    border-radius: 10px;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
   }
-  body.layout-horizontal .metallic-underline-bar { margin-left: 0; }
+  body.layout-horizontal header::before { display: none; }
+  body.layout-horizontal header h1 {
+    order: 1;
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin: 0;
+    font-size: 1.02rem;
+    font-weight: 700;
+    letter-spacing: 0.005em;
+    color: var(--studio-text);
+    background: none;
+    -webkit-text-fill-color: var(--studio-text);
+    filter: none;
+    animation: none;
+  }
+  body.layout-horizontal .brand-glyph { display: none; }
+  body.layout-horizontal .brand-tier {
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    color: var(--studio-muted);
+    -webkit-text-fill-color: var(--studio-muted);
+    padding-left: 12px;
+    border-left: 1px solid var(--studio-line-strong);
+  }
+  body.layout-horizontal header > div:first-child {
+    order: 2;
+    width: auto !important;
+    margin: 0 !important;
+    gap: 8px;
+  }
+  body.layout-horizontal .header-status-pill,
+  body.layout-horizontal .metallic-underline-bar,
+  body.layout-horizontal p.subtitle { display: none; }
+
+  /* Header actions: quiet chrome, no glow */
+  body.layout-horizontal .ai-api-vault-btn {
+    background: var(--studio-raised);
+    border: 1px solid var(--studio-line-strong);
+    border-radius: 8px;
+    padding: 6px 11px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--studio-text);
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  body.layout-horizontal .ai-api-vault-btn:hover {
+    transform: none;
+    background: #1e1e25;
+    border-color: rgba(255, 255, 255, 0.22);
+    color: #fff;
+    box-shadow: none;
+  }
+  body.layout-horizontal .ai-api-vault-btn:active { transform: none; }
+  body.layout-horizontal .vault-btn-icon { font-size: 0.86rem; filter: none; }
+  body.layout-horizontal .vault-btn-label { letter-spacing: 0.02em; }
+  body.layout-horizontal .vault-pill-status {
+    font-size: 0.6rem;
+    padding: 2px 6px;
+    border-radius: 4px;
+    letter-spacing: 0.05em;
+  }
+
+  /* Navigation rail */
   body.layout-horizontal .tabs {
     grid-column: 1;
     grid-row: 2;
     flex-direction: column;
     align-items: stretch;
-    gap: 6px;
-    margin-bottom: 0;
-    padding: 14px;
+    gap: 2px;
+    margin: 0;
+    padding: 10px;
     overflow: visible;
     position: sticky;
-    top: 16px;
-    background: linear-gradient(180deg, rgba(14, 20, 38, 0.94), rgba(9, 13, 25, 0.97));
-    border: 1px solid var(--card-border, rgba(148, 163, 184, 0.16));
-    border-radius: 16px;
-    box-shadow: 0 20px 45px -15px rgba(0, 0, 0, 0.85);
-  }
-  body.layout-horizontal .tabs .tab-btn {
-    text-align: left;
-    white-space: normal;
-    line-height: 1.3;
+    top: 20px;
+    background: var(--studio-panel);
+    border: 1px solid var(--studio-line);
+    border-radius: 10px;
+    box-shadow: none;
   }
   body.layout-horizontal .nav-heading {
     display: block;
-    padding: 2px 6px 8px 6px;
-    font-size: 0.68rem;
-    font-weight: 800;
-    letter-spacing: 0.14em;
+    padding: 4px 10px 10px;
+    font-size: 0.64rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
     text-transform: uppercase;
-    color: #64748b;
+    color: var(--studio-muted);
   }
+  body.layout-horizontal .nav-glyph { display: none; }
+  body.layout-horizontal .tabs .tab-btn {
+    min-height: 38px;
+    padding: 8px 10px;
+    justify-content: flex-start;
+    text-align: left;
+    white-space: normal;
+    line-height: 1.35;
+    font-size: 0.855rem;
+    font-weight: 500;
+    color: #b4b4bd;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  body.layout-horizontal .tabs .tab-btn:hover {
+    background: var(--studio-hover);
+    border-color: transparent;
+    color: var(--studio-text);
+    box-shadow: none;
+  }
+  body.layout-horizontal .tabs .tab-btn.active {
+    background: rgba(255, 255, 255, 0.06) !important;
+    border-color: transparent !important;
+    color: #ffffff !important;
+    box-shadow: inset 2px 0 0 var(--neon-accent) !important;
+  }
+  body.layout-horizontal .tabs .tab-btn:focus-visible {
+    outline: 2px solid var(--neon-accent);
+    outline-offset: 2px;
+  }
+
+  /* Content surface: flat panel, no bloom */
   body.layout-horizontal .tab-content {
     grid-column: 2;
     grid-row: 2;
     margin: 0;
+    padding: 20px;
+    border-radius: 10px;
+    background: var(--studio-panel) !important;
+    border: 1px solid var(--studio-line) !important;
+    box-shadow: none;
   }
   body.layout-horizontal .teleprompter-hud {
     grid-column: 2;
     grid-row: 3;
-    margin-top: 18px;
+    margin-top: 20px;
+  }
+  @media (max-width: 1100px) {
+    body.layout-horizontal .container { grid-template-columns: 208px minmax(0, 1fr); }
   }
   @media (max-width: 980px) {
+    body.layout-horizontal { padding: 12px 12px 48px; }
     body.layout-horizontal .container { display: block; max-width: 1040px; }
-    body.layout-horizontal header { text-align: center; }
-    body.layout-horizontal .metallic-underline-bar { margin-left: auto; }
+    body.layout-horizontal header { min-height: 0; padding: 12px 14px; }
     body.layout-horizontal .tabs {
       flex-direction: row;
-      gap: 8px;
+      gap: 6px;
+      margin-bottom: 16px;
       padding: 4px 2px 10px 2px;
-      margin-bottom: 20px;
       overflow-x: auto;
       position: static;
       background: none;
       border: none;
-      box-shadow: none;
+      border-radius: 0;
     }
-    body.layout-horizontal .tabs .tab-btn { white-space: nowrap; text-align: center; }
-    body.layout-horizontal .nav-heading { display: none; }
+    body.layout-horizontal .tabs .tab-btn {
+      min-height: 44px;
+      justify-content: center;
+      text-align: center;
+      white-space: nowrap;
+    }
+    body.layout-horizontal .nav-heading,
+    body.layout-horizontal .brand-tier { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    body.layout-horizontal .tab-content.active { animation: none; }
   }
 </style>
 </head>
@@ -2461,20 +2602,20 @@ HTML_PAGE = """<!DOCTYPE html>
         <span class="vault-btn-label">Stacked</span>
       </button>
     </div>
-    <h1>🎬 AI Video Studio // Production Tier</h1>
+    <h1><span class="brand-glyph">🎬</span> AI Video Studio <span class="brand-tier">// Production Tier</span></h1>
     <div class="metallic-underline-bar"></div>
     <p class="subtitle">AI Video Studio &amp; AI Capital 3D Isometric Motion Engine • Autonomous Gateway</p>
   </header>
 
   <div class="tabs">
     <div class="nav-heading">Navigation</div>
-    <button class="tab-btn active" data-tab="capital" onclick="showTab('capital', this)">🧠 AI Capital</button>
-    <button class="tab-btn" data-tab="cheaper" onclick="showTab('cheaper', this)">🧠 Gemma 4 2B Agentic Studio</button>
-    <button class="tab-btn" data-tab="pollinations" onclick="showTab('pollinations', this)">🌸 Pollinations FLUX</button>
-    <button class="tab-btn" data-tab="i2v" onclick="showTab('i2v', this)">🎬 Motion Studio (T2V &amp; I2V)</button>
-    <button class="tab-btn" data-tab="avatar" onclick="showTab('avatar', this)">🗣️ Talking Avatar</button>
-    <button class="tab-btn" data-tab="groq" onclick="showTab('groq', this)">🛡️ Neural Back-Gate &amp; Self-Healing</button>
-    <button class="tab-btn" data-tab="keys" onclick="showTab('keys', this)">⚙️ Settings &amp; Keys</button>
+    <button class="tab-btn active" data-tab="capital" onclick="showTab('capital', this)"><span class="nav-glyph">🧠</span> AI Capital</button>
+    <button class="tab-btn" data-tab="cheaper" onclick="showTab('cheaper', this)"><span class="nav-glyph">🧠</span> Gemma 4 2B Agentic Studio</button>
+    <button class="tab-btn" data-tab="pollinations" onclick="showTab('pollinations', this)"><span class="nav-glyph">🌸</span> Pollinations FLUX</button>
+    <button class="tab-btn" data-tab="i2v" onclick="showTab('i2v', this)"><span class="nav-glyph">🎬</span> Motion Studio (T2V &amp; I2V)</button>
+    <button class="tab-btn" data-tab="avatar" onclick="showTab('avatar', this)"><span class="nav-glyph">🗣️</span> Talking Avatar</button>
+    <button class="tab-btn" data-tab="groq" onclick="showTab('groq', this)"><span class="nav-glyph">🛡️</span> Neural Back-Gate &amp; Self-Healing</button>
+    <button class="tab-btn" data-tab="keys" onclick="showTab('keys', this)"><span class="nav-glyph">⚙️</span> Settings &amp; Keys</button>
   </div>
 
   <!-- TAB 0: AI CAPITAL AUTONOMOUS DASHBOARD -->
