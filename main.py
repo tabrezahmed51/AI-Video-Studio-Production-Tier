@@ -3491,6 +3491,7 @@ HTML_PAGE = """<!DOCTYPE html>
       <div class="key-row-header">
         <span class="key-row-title">🌸 Pollinations AI (Unlimited Free Cluster)</span>
         <div class="key-row-actions">
+          <a class="key-doc-link" href="https://enter.pollinations.ai/keys" target="_blank" rel="noopener noreferrer" title="Optional: create a Pollinations token for higher tiers (anonymous access works too)">Get key ↗</a>
           <span class="key-status-badge active">
             <span class="dot"></span>
             <span class="badge-text">Status: Active</span>
@@ -3645,6 +3646,7 @@ HTML_PAGE = """<!DOCTYPE html>
         <div class="key-row-header">
           <span class="key-row-title">🌸 Pollinations AI (Unlimited Open Cluster)</span>
           <div class="key-row-actions">
+            <a class="key-doc-link" href="https://enter.pollinations.ai/keys" target="_blank" rel="noopener noreferrer" title="Optional: create a Pollinations token for higher tiers (anonymous access works too)">Get key ↗</a>
             <span class="key-status-badge active"><span class="dot"></span><span class="badge-text">Active</span></span>
           </div>
         </div>
