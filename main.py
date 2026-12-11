@@ -5021,6 +5021,10 @@ async function unlockVault() {
       logTeleprompter('VAULT', res.message, 'success');
       await refreshVaultStatus();
       await loadMaskedKeysFromServer();
+      await refreshSpacesTokenState();
+      if (document.querySelector('.tab-btn[data-tab="spaces"].active')) {
+        await loadSpaces(true);
+      }
     } else {
       if (feedback) feedback.innerHTML = `<span style="color: #ef4444;">❌ ${escapeHtml(res.message || 'Access Denied')}</span>`;
       logTeleprompter('VAULT', `Unlock failed: ${res.message}`, 'error');
