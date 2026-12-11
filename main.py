@@ -2671,18 +2671,15 @@ HTML_PAGE = """<!DOCTYPE html>
     color: #e2e8f0;
     margin-bottom: 9px;
   }
-  .spaces-token-state {
+  .spaces-integration-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .spaces-integration-row[hidden], #spaces_token_form[hidden], #spaces_unlock_btn[hidden] { display: none !important; }
+  .spaces-mask-input {
+    flex: 1 1 220px;
+    max-width: 320px;
     font-family: var(--font-mono);
-    font-size: 0.68rem;
     letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: #fcd34d;
-    border: 1px solid rgba(245, 158, 11, 0.4);
-    background: rgba(245, 158, 11, 0.12);
-    border-radius: 999px;
-    padding: 2px 9px;
   }
-  .spaces-token-state.live { color: #6ee7b7; border-color: rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.14); }
+  .spaces-integration-meta { font-size: 0.75rem; color: #6ee7b7; }
   .spaces-token-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .spaces-token-input {
     flex: 1 1 240px;
@@ -3712,18 +3709,26 @@ HTML_PAGE = """<!DOCTYPE html>
       </div>
     </div>
 
-    <div class="spaces-token-card">
+    <div class="spaces-token-card" id="spaces_token_card">
       <div class="spaces-token-head">
-        <span>🔑 Hugging Face Access Token</span>
-        <span id="spaces_token_state" class="spaces-token-state">NO TOKEN</span>
+        <span>🔗 Hugging Face Integration</span>
+        <span id="spaces_token_state" class="key-status-badge inactive"><span class="dot"></span><span class="badge-text">NOT CONNECTED</span></span>
       </div>
-      <div class="spaces-token-row">
-        <input type="password" id="spaces_token_input" class="spaces-token-input" placeholder="hf_... — full-access token (read + write) so private and duplicated Spaces appear" autocomplete="off">
-        <input type="password" id="spaces_token_password" class="spaces-token-input spaces-token-password" placeholder="Master password (if locked)" autocomplete="current-password">
-        <button type="button" class="spaces-btn" onclick="saveHfToken()">Save Token</button>
-        <a class="key-doc-link" href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener noreferrer" title="Create a Hugging Face access token">Get token ↗</a>
+      <div id="spaces_integration_row" class="spaces-integration-row" hidden>
+        <input type="text" class="key-input-valid spaces-mask-input" readonly value="hf_••••••••••••••••" aria-label="Saved Hugging Face token (masked)">
+        <span id="spaces_integration_meta" class="spaces-integration-meta">Stored in the encrypted vault.</span>
+        <button type="button" class="spaces-btn" onclick="toggleSpacesTokenForm(true)">✏️ Replace</button>
+        <button type="button" class="spaces-btn" id="spaces_unlock_btn" onclick="openAIApiModal()" hidden>🔓 Unlock Vault</button>
       </div>
-      <div id="spaces_token_msg" class="spaces-token-msg">Verified against Hugging Face, then encrypted into the AES-256-GCM vault — never written to localStorage.</div>
+      <div id="spaces_token_form">
+        <div class="spaces-token-row">
+          <input type="password" id="spaces_token_input" class="spaces-token-input" placeholder="hf_... — full-access token (read + write) so private and duplicated Spaces appear" autocomplete="off">
+          <input type="password" id="spaces_token_password" class="spaces-token-input spaces-token-password" placeholder="Master password (if locked)" autocomplete="current-password">
+          <button type="button" class="spaces-btn" onclick="saveHfToken()">Save Token</button>
+          <a class="key-doc-link" href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener noreferrer" title="Create a Hugging Face access token">Get token ↗</a>
+        </div>
+        <div id="spaces_token_msg" class="spaces-token-msg">Verified against Hugging Face, then encrypted into the AES-256-GCM vault — never written to localStorage.</div>
+      </div>
     </div>
 
     <div id="spaces_strip" class="spaces-strip" role="tablist" aria-label="Your Hugging Face Spaces"></div>
@@ -4367,7 +4372,7 @@ function showTab(id, el) {
     tabEl.classList.add('active');
   }
   if (id === 'capital') refreshCapitalStatus();
-  if (id === 'spaces') loadSpaces(false);
+  if (id === 'spaces') { refreshSpacesTokenState(); loadSpaces(false); }
 }
 
 // Runtime CSS & Layout Safety Guard: Self-heal tab architecture on initial page load
@@ -5392,17 +5397,68 @@ function spaceEmbedUrl(s) {
   return guess ? 'https://' + guess + '.hf.space/' : 'https://huggingface.co/spaces/' + id;
 }
 
-function setSpacesTokenState() {
+let hfTokenConfigured = false;
+let hfVaultLocked = false;
+let spacesFormOpen = false;
+
+function setSpacesBadge(kind, text) {
   const el = document.getElementById('spaces_token_state');
   if (!el) return;
-  const list = hfSpaces || [];
-  if (hfSpacesUser) {
-    el.textContent = '@' + hfSpacesUser + ' · ' + list.length + ' SPACES';
-    el.classList.add('live');
+  el.className = 'key-status-badge ' + kind;
+  const label = el.querySelector('.badge-text');
+  if (label) label.textContent = text;
+}
+
+function renderSpacesTokenCard() {
+  const row = document.getElementById('spaces_integration_row');
+  const form = document.getElementById('spaces_token_form');
+  const unlock = document.getElementById('spaces_unlock_btn');
+  const meta = document.getElementById('spaces_integration_meta');
+  if (!row || !form) return;
+  const showIntegration = hfTokenConfigured && !spacesFormOpen;
+  row.hidden = !showIntegration;
+  form.hidden = showIntegration;
+  if (unlock) unlock.hidden = !(hfTokenConfigured && hfVaultLocked);
+  if (!hfTokenConfigured) {
+    setSpacesBadge('inactive', 'NOT CONNECTED');
+  } else if (hfVaultLocked) {
+    setSpacesBadge('inactive', 'VAULT LOCKED');
+  } else if (hfSpacesUser) {
+    setSpacesBadge('active', 'VERIFIED');
   } else {
-    el.textContent = 'NO TOKEN';
-    el.classList.remove('live');
+    setSpacesBadge('inactive', 'STORED');
   }
+  if (meta) {
+    const list = hfSpaces || [];
+    if (!hfTokenConfigured) meta.textContent = '';
+    else if (hfVaultLocked) meta.textContent = 'Token stored in the encrypted vault — unlock it to load your Spaces.';
+    else if (hfSpacesUser) meta.textContent = 'Connected as @' + hfSpacesUser + ' · ' + list.length + ' Spaces';
+    else meta.textContent = 'Token stored in the encrypted vault.';
+  }
+}
+
+function toggleSpacesTokenForm(open) {
+  spacesFormOpen = !!open;
+  renderSpacesTokenCard();
+  if (spacesFormOpen) {
+    const inp = document.getElementById('spaces_token_input');
+    if (inp) inp.focus();
+  }
+}
+
+async function refreshSpacesTokenState() {
+  try {
+    const r = await fetch('/api/vault/status');
+    const s = await r.json();
+    hfVaultLocked = !!(s.initialized && s.locked);
+    hfTokenConfigured = !!(s.configured && s.configured.hf);
+  } catch (e) {}
+  renderSpacesTokenCard();
+}
+
+function setSpacesTokenState() {
+  if (hfSpacesUser) hfTokenConfigured = true;
+  renderSpacesTokenCard();
 }
 
 function renderSpacesStrip() {
@@ -5497,6 +5553,8 @@ async function loadSpaces(force) {
     if (!d.success) {
       hfSpaces = null;
       hfSpacesUser = '';
+      spacesFormOpen = false;
+      if (/no hugging face token/i.test(d.error || '')) hfTokenConfigured = false;
       if (strip) strip.innerHTML = '';
       if (pane) pane.innerHTML = '<div class="spaces-empty">' + escapeHtml(d.error || 'Unable to load your Spaces.') + '</div>';
       setSpacesTokenState();
@@ -5504,6 +5562,8 @@ async function loadSpaces(force) {
     }
     hfSpaces = d.spaces || [];
     hfSpacesUser = d.user || '';
+    hfTokenConfigured = true;
+    spacesFormOpen = false;
     activeSpaceKey = 'dash';
     renderSpaceStudio();
   } catch (e) {
@@ -5541,6 +5601,9 @@ async function saveHfToken() {
     if (pwd) pwd.value = '';
     msg.className = 'spaces-token-msg ok';
     msg.textContent = '✅ ' + (d.message || 'Token saved.') + (d.user ? ' Account: ' + d.user : '');
+    hfTokenConfigured = true;
+    hfVaultLocked = false;
+    spacesFormOpen = false;
     await loadSpaces(true);
   } catch (e) {
     msg.className = 'spaces-token-msg err';
