@@ -186,12 +186,12 @@ class EncryptedKeyVault:
             version = vault_record.get("version", 1)
             kdf_iters = int(vault_record.get("kdf_iters", 100000))
 
-            if version >= 2:
-                computed_verifier = cls._compute_verifier(password, salt, kdf_iters)
-            else:
-                computed_verifier = hashlib.sha256(password.encode("utf-8") + salt).hexdigest()
-
-            if expected_verifier and not hmac.compare_digest(computed_verifier, expected_verifier):
+            # v2+ verifier is PBKDF2 (expensive). Legacy v1 used a fast SHA-256 verifier:
+            # never recompute it -- the AES-GCM decrypt below authenticates the password,
+            # and a successful v1 unlock is migrated to v2 (_write_vault) right after.
+            if version >= 2 and expected_verifier and not hmac.compare_digest(
+                cls._compute_verifier(password, salt, kdf_iters), expected_verifier
+            ):
                 cls._failed_attempts += 1
                 if cls._failed_attempts >= 5:
                     cls._lockout_until = time.time() + 30
@@ -206,6 +206,10 @@ class EncryptedKeyVault:
             keys_data = json.loads(decrypted_bytes.decode("utf-8"))
             cls._failed_attempts = 0
             cls._lockout_until = 0.0
+            if version < 2:
+                # Upgrade the legacy record in place (fresh salt, PBKDF2 verifier).
+                cls._write_vault(password, keys_data)
+                return True, "Vault unlocked successfully (migrated to v2)."
             cls._memory_cache = keys_data
             cls._master_password = password
             cls._is_unlocked = True
@@ -6637,7 +6641,12 @@ class RealVideoStudioHandler(http.server.BaseHTTPRequestHandler):
                 
                 self.send_header("Content-Type", content_type)
                 self.send_header("Accept-Ranges", "bytes")
-                self.send_header("Content-Disposition", f'inline; filename="{filename}"')
+                # Positive allowlist branch: a filename with CR/LF/quote (header splitting) never reaches the header.
+                if re.fullmatch(r"[A-Za-z0-9._-]+", filename):
+                    disposition = f'inline; filename="{filename}"'
+                else:
+                    disposition = 'inline; filename="media"'
+                self.send_header("Content-Disposition", disposition)
                 self._send_security_headers(is_api=False)
                 self.end_headers()
                 with open(filepath, "rb") as f:
@@ -6953,10 +6962,16 @@ class RealVideoStudioHandler(http.server.BaseHTTPRequestHandler):
                     # 3. High-speed cinematic pan/zoom ffmpeg synthesis fallback
                     if not rendered and os.path.exists(frame1_path):
                         print("[Pollinations Video] Generating smooth cinematic motion via ffmpeg...")
+                        # Only MEDIA_DIR realpaths may reach ffmpeg argv (no tainted/option-like args).
+                        media_root = os.path.realpath(MEDIA_DIR)
+                        frame1_real = os.path.realpath(frame1_path)
+                        dest_real = os.path.realpath(dest_file)
+                        if not frame1_real.startswith(media_root + os.sep) or not dest_real.startswith(media_root + os.sep):
+                            raise ValueError("Refusing ffmpeg with a path outside the media directory.")
                         cmd = [
-                            "ffmpeg", "-y", "-loop", "1", "-i", frame1_path,
+                            "ffmpeg", "-y", "-loop", "1", "-i", frame1_real,
                             "-vf", "scale=1280:720,zoompan=z='min(zoom+0.0015,1.15)':d=100:s=1280x720:fps=25",
-                            "-c:v", "libx264", "-t", "4", "-pix_fmt", "yuv420p", dest_file
+                            "-c:v", "libx264", "-t", "4", "-pix_fmt", "yuv420p", dest_real
                         ]
                         subprocess.run(cmd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=20)
 
@@ -7155,7 +7170,16 @@ class RealVideoStudioHandler(http.server.BaseHTTPRequestHandler):
 
             # Multiplex audio track with video via ffmpeg if audio exists
             if audio_path and os.path.exists(audio_path):
-                cmd = ["ffmpeg", "-y", "-i", raw_path, "-i", audio_path, "-c:v", "copy", "-c:a", "aac", "-shortest", dest_file]
+                # Stage the Gradio temp file under a server-generated MEDIA_DIR name, and
+                # only MEDIA_DIR realpaths may reach ffmpeg argv (no tainted/option-like args).
+                media_root = os.path.realpath(MEDIA_DIR)
+                avatar_src = os.path.join(media_root, _media_name("avatar_src", ".mp4"))
+                shutil.copyfile(raw_path, avatar_src)
+                audio_real = os.path.realpath(audio_path)
+                dest_real = os.path.realpath(dest_file)
+                if not audio_real.startswith(media_root + os.sep) or not dest_real.startswith(media_root + os.sep):
+                    raise ValueError("Refusing ffmpeg with a path outside the media directory.")
+                cmd = ["ffmpeg", "-y", "-i", avatar_src, "-i", audio_real, "-c:v", "copy", "-c:a", "aac", "-shortest", dest_real]
                 subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 if not os.path.exists(dest_file):
                     shutil.copyfile(raw_path, dest_file)
