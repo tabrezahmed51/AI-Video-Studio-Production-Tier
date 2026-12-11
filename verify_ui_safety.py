@@ -193,7 +193,7 @@ def test_security_boundaries():
         raise AssertionError("Path traversal must fail")
     except ValueError:
         pass
-    tmp_gguf = tempfile.NamedTemporaryFile(suffix=".gguf", delete=False)
+    tmp_gguf = tempfile.NamedTemporaryFile(dir=local_gguf.MODELS_DIR, suffix=".gguf", delete=False)
     tmp_path = tmp_gguf.name
     try:
         k = b"general.architecture"

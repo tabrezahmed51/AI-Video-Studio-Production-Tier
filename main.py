@@ -186,10 +186,9 @@ class EncryptedKeyVault:
             version = vault_record.get("version", 1)
             kdf_iters = int(vault_record.get("kdf_iters", 100000))
 
-            if version >= 2:
-                computed_verifier = cls._compute_verifier(password, salt, kdf_iters)
-            else:
-                computed_verifier = hashlib.sha256(password.encode("utf-8") + salt).hexdigest()
+            if version < 2:
+                return False, "Unsupported legacy vault format. Reset the vault and re-enter your API keys."
+            computed_verifier = cls._compute_verifier(password, salt, kdf_iters)
 
             if expected_verifier and not hmac.compare_digest(computed_verifier, expected_verifier):
                 cls._failed_attempts += 1
@@ -6616,7 +6615,7 @@ class RealVideoStudioHandler(http.server.BaseHTTPRequestHandler):
         elif self.path.startswith("/media/"):
             filepath = _resolve_media_path(self.path)
             if filepath:
-                filename = os.path.basename(filepath)
+                filename = os.path.basename(filepath).replace("\n", "").replace("\r", "").replace('"', "")
                 self.send_response(200)
                 ext = os.path.splitext(filename)[1].lower()
                 content_type = "application/octet-stream"
@@ -6953,8 +6952,11 @@ class RealVideoStudioHandler(http.server.BaseHTTPRequestHandler):
                     # 3. High-speed cinematic pan/zoom ffmpeg synthesis fallback
                     if not rendered and os.path.exists(frame1_path):
                         print("[Pollinations Video] Generating smooth cinematic motion via ffmpeg...")
+                        # Copy to a server-named file so argv never carries a request-derived path.
+                        frame_src = os.path.join(MEDIA_DIR, _media_name("polli_src", ".img"))
+                        shutil.copyfile(frame1_path, frame_src)
                         cmd = [
-                            "ffmpeg", "-y", "-loop", "1", "-i", frame1_path,
+                            "ffmpeg", "-y", "-loop", "1", "-i", frame_src,
                             "-vf", "scale=1280:720,zoompan=z='min(zoom+0.0015,1.15)':d=100:s=1280x720:fps=25",
                             "-c:v", "libx264", "-t", "4", "-pix_fmt", "yuv420p", dest_file
                         ]
@@ -7155,7 +7157,12 @@ class RealVideoStudioHandler(http.server.BaseHTTPRequestHandler):
 
             # Multiplex audio track with video via ffmpeg if audio exists
             if audio_path and os.path.exists(audio_path):
-                cmd = ["ffmpeg", "-y", "-i", raw_path, "-i", audio_path, "-c:v", "copy", "-c:a", "aac", "-shortest", dest_file]
+                # Copy inputs to server-named files so argv never carries request-derived paths.
+                raw_in = os.path.join(MEDIA_DIR, _media_name("avatar_src", ".mp4"))
+                audio_in = os.path.join(MEDIA_DIR, _media_name("avatar_aud", ".wav"))
+                shutil.copyfile(raw_path, raw_in)
+                shutil.copyfile(audio_path, audio_in)
+                cmd = ["ffmpeg", "-y", "-i", raw_in, "-i", audio_in, "-c:v", "copy", "-c:a", "aac", "-shortest", dest_file]
                 subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 if not os.path.exists(dest_file):
                     shutil.copyfile(raw_path, dest_file)

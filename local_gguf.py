@@ -230,11 +230,18 @@ def _resolve_model_path(name_or_path: str) -> str:
         raise ValueError("Path traversal blocked.")
     if not raw or raw.startswith(".") or not raw.lower().endswith(".gguf"):
         raise ValueError("Invalid GGUF model filename.")
-    root = Path(MODELS_DIR).resolve()
-    cand = (root / raw).resolve()
-    if not cand.is_relative_to(root):
-        raise ValueError("Path traversal blocked.")
-    return str(cand)
+    root = os.path.realpath(MODELS_DIR)
+    cand = os.path.realpath(os.path.join(root, raw))
+    # realpath + startswith is the normalization/safe-access pattern CodeQL accepts.
+    if cand.startswith(root + os.sep):
+        return cand
+    raise ValueError("Path traversal blocked.")
+
+
+# Allowlist for model download URLs: https only, host/port/path, no whitespace or control chars.
+_SAFE_MODEL_URL_RE = re.compile(
+    r"https://[A-Za-z0-9.\-]+(?::[0-9]{1,5})?/[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%\-]*"
+)
 
 
 def _is_public_https_url(url: str) -> bool:
@@ -293,9 +300,9 @@ def _skip_or_read_gguf_val(f, vtype: int, want_value: bool = False):
 
 def inspect_gguf(filepath: str) -> dict:
     """Pure-Python GGUF v2/v3 header & metadata inspector (zero external dependencies)."""
-    path = Path(filepath)
+    path = Path(_resolve_model_path(os.path.basename(str(filepath))))
     if not path.is_file():
-        raise FileNotFoundError(f"Model file not found: {filepath}")
+        raise FileNotFoundError(f"Model file not found: {path.name}")
     size_mb = round(path.stat().st_size / (1024 * 1024), 1)
     with open(path, "rb") as f:
         if f.read(4) != GGUF_MAGIC:
@@ -369,6 +376,8 @@ def engine_status() -> dict:
 
 def _stream_download_gguf(url: str, dest_name: str, headers: dict = None) -> dict:
     if not _is_public_https_url(url):
+        raise ValueError("Only safe public HTTPS model URLs are permitted.")
+    if not re.fullmatch(_SAFE_MODEL_URL_RE, url):
         raise ValueError("Only safe public HTTPS model URLs are permitted.")
     dest_path = _resolve_model_path(_safe_filename(dest_name))
     tmp_path = f"{dest_path}.part"
