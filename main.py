@@ -1263,6 +1263,31 @@ HTML_PAGE = """<!DOCTYPE html>
   .tiny-icon-btn:active {
     transform: translateY(0);
   }
+  /* Per-provider "Get key" link in the vault modal / settings key rows */
+  .key-doc-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    border: 1px solid rgba(var(--neon-accent-rgb), 0.3);
+    color: #7dd3fc;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+  }
+  .key-doc-link:hover {
+    color: #ffffff;
+    border-color: var(--neon-accent);
+    background: rgba(var(--neon-accent-rgb), 0.12);
+  }
+  .key-doc-link:focus-visible {
+    outline: 2px solid var(--neon-accent);
+    outline-offset: 2px;
+  }
   .key-input-valid {
     background: rgba(16, 185, 129, 0.12) !important;
     border: 1.5px solid #10b981 !important;
@@ -4965,21 +4990,22 @@ try {
 } catch(e) {}
 
 const VAULT_KEY_SPECS = [
-  ['hf', 'Hugging Face Pro Token (HF_TOKEN)', 'hf_... (Pro account for ZeroGPU priority)'],
-  ['google', 'Google AI Studio Key (GEMINI_API_KEY)', 'AIzaSy... (For Google Veo 2/3 & Gemma 4)'],
-  ['ci', 'CheaperInference API Key (ci_live_...)', 'ci_live_... (Your ₹1310 balance)'],
-  ['openrouter', 'OpenRouter API Key (sk-or-...)', 'sk-or-... (Your $10 wallet)'],
-  ['groq', 'Groq API Key (gsk_...)', 'gsk_... (Instant LPU inference)'],
-  ['mistral', 'Mistral AI API Key (MISTRAL_API_KEY)', 'mistral_... (For Neural Back-Gate & Deep Upgrades)'],
+  ['hf', 'Hugging Face Pro Token (HF_TOKEN)', 'hf_... (Pro account for ZeroGPU priority)', 'https://huggingface.co/settings/tokens'],
+  ['google', 'Google AI Studio Key (GEMINI_API_KEY)', 'AIzaSy... (For Google Veo 2/3 & Gemma 4)', 'https://aistudio.google.com/apikey'],
+  ['ci', 'CheaperInference API Key (ci_live_...)', 'ci_live_... (Your ₹1310 balance)', 'https://cheaperinference.com/dashboard'],
+  ['openrouter', 'OpenRouter API Key (sk-or-...)', 'sk-or-... (Your $10 wallet)', 'https://openrouter.ai/keys'],
+  ['groq', 'Groq API Key (gsk_...)', 'gsk_... (Instant LPU inference)', 'https://console.groq.com/keys'],
+  ['mistral', 'Mistral AI API Key (MISTRAL_API_KEY)', 'mistral_... (For Neural Back-Gate & Deep Upgrades)', 'https://console.mistral.ai/api-keys'],
 ];
 
 function renderVaultProviderCards() {
-  const mk = (isModal) => VAULT_KEY_SPECS.map(([id, label, ph]) => {
+  const mk = (isModal) => VAULT_KEY_SPECS.map(([id, label, ph, keyUrl]) => {
     const p = isModal ? 'modal_' : '';
     return `<div class="form-group"${isModal ? ' style="margin-bottom: 12px;"' : ` id="group_${id}"`}>
       <div class="key-row-header">
         <span class="key-row-title">${label}</span>
         <div class="key-row-actions">
+          <a class="key-doc-link" href="${keyUrl}" target="_blank" rel="noopener noreferrer" title="Create or manage this API key (opens the provider site)">Get key ↗</a>
           <span id="${p}badge_${id}" class="key-status-badge inactive"><span class="dot"></span><span class="badge-text">${isModal ? 'Inactive' : 'Status: Inactive'}</span></span>
           <button type="button" class="tiny-icon-btn" title="Replace / clear key to enter new key" onclick="replaceVaultKey('${id}')">✏️</button>
           <button type="button" class="tiny-icon-btn" title="Validate & activate key now" onclick="verifySingleKey('${id}')">⚡</button>
