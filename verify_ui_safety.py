@@ -72,11 +72,17 @@ def test_html_tag_balance():
 def test_tab_architecture():
     print("[3/5] Testing Tab Architecture & ID mapping...")
     text = MAIN_PATH.read_text(encoding="utf-8")
-    expected_tabs = ['capital', 'pollinations', 'i2v', 'avatar', 'cheaper', 'groq', 'keys']
+    expected_tabs = ['capital', 'pollinations', 'i2v', 'avatar', 'cheaper', 'groq', 'spaces', 'keys']
     
     for tid in expected_tabs:
         assert f'id="tab-{tid}"' in text, f"Missing tab container id='tab-{tid}'"
         assert f'data-tab="{tid}"' in text, f"Missing navbar button data-tab='{tid}'"
+
+    # Hugging Face Spaces studio: token intake + per-Space tabs + 3D dashboard renderer.
+    for hook in ("id=\"spaces_token_input\"", "id=\"spaces_strip\"", "id=\"spaces_pane\"",
+                 "function loadSpaces(", "function openSpacePane(", "class=\"spaces-grid\"",
+                 '"/api/hf/spaces"', '"/api/hf/token"'):
+        assert hook in text, f"Missing Spaces studio hook: {hook}"
     
     # Alternate horizontal shell: sidebar nav + branding header, stacked stays the default.
     for rule in ("body.layout-horizontal .container", "body.layout-horizontal .tabs",
@@ -272,6 +278,43 @@ def test_security_boundaries():
     )
     assert mem["turns_sent"] >= 1 and mem["compacted_turns"] >= 1
     assert "Earlier Session Context Summary" in msgs[0]["content"]
+    # HF Spaces mapping: token guard, per-space sanitising, no network.
+    try:
+        main._hf_api_json("https://evil.example/steal", "t")
+        raise AssertionError("HF API path guard did not reject an off-host URL")
+    except ValueError:
+        pass
+    class _FakeBridge:
+        def __init__(self):
+            self.payload = None
+        def send_json(self, data, code=200):
+            self.payload = (data, code)
+    fake = _FakeBridge()
+    real_api, real_pick = main._hf_api_json, main._pick_key
+    def stub_api(path, token, timeout=25):
+        if path == "/api/whoami-v2":
+            return {"name": "someone", "auth": {"accessToken": {"role": "write"}}}
+        return [
+            {"id": "someone/space-a", "sdk": "gradio", "likes": 2, "private": True,
+             "subdomain": "someone-space-a", "lastModified": "2026-01-01T00:00:00.000Z",
+             "cardData": {"title": "Space A", "emoji": "A"},
+             "runtime": {"stage": "RUNNING", "hardware": {"requested": "cpu-upgrade"}, "replicas": {"current": 1}}},
+            {"id": "../../etc/passwd", "runtime": {"stage": "RUNNING"}},
+            {"id": "someone/bad-likes", "likes": "many", "runtime": {}},
+        ]
+    try:
+        main._hf_api_json = stub_api
+        main._pick_key = lambda *a, **k: "hf_testtoken1234567890"
+        main.RealVideoStudioHandler.handle_hf_spaces(fake)
+        payload, code = fake.payload
+        assert code == 200 and payload["success"] is True, payload
+        assert payload["user"] == "someone" and payload["count"] == 2, payload
+        first, second = payload["spaces"]
+        assert first["name"] == "Space A" and first["stage"] == "RUNNING" and first["hardware"] == "cpu-upgrade"
+        assert first["subdomain"] == "someone-space-a" and first["likes"] == 2
+        assert second["id"] == "someone/bad-likes" and second["likes"] == 0 and second["subdomain"] == ""
+    finally:
+        main._hf_api_json, main._pick_key = real_api, real_pick
     print("      -> Security boundaries & secret controls: PASSED")
 
 if __name__ == "__main__":

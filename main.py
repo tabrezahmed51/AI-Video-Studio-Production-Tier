@@ -351,6 +351,20 @@ def _redact_secrets(text):
             s = s.replace(k.strip(), "***REDACTED***")
     return _TOKEN_LEAK_RE.sub("***REDACTED***", s)
 
+_HF_API_PATH_RE = re.compile(r"/api/(?:whoami-v2|spaces\?[A-Za-z0-9=&%_.\[\]-]{0,400})")
+_HF_SPACE_EXPAND = ("runtime", "sdk", "likes", "lastModified", "private", "subdomain", "cardData")
+
+def _hf_api_json(path, token, timeout=25):
+    # Fixed host + allowlisted path; only the account name varies and it is quoted and re-validated.
+    if not _HF_API_PATH_RE.fullmatch(path or ""):
+        raise ValueError("Unsupported Hugging Face API path.")
+    req = urllib.request.Request(
+        "https://huggingface.co" + path,
+        headers={"Authorization": f"Bearer {token}", "Accept": "application/json", "User-Agent": "AI-Video-Studio/1.0"},
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
 def _resolve_media_path(url_or_rel):
     if not url_or_rel or not isinstance(url_or_rel, str):
         return None
@@ -2606,6 +2620,306 @@ HTML_PAGE = """<!DOCTYPE html>
   @media (prefers-reduced-motion: reduce) {
     body.layout-horizontal .tab-content.active { animation: none; }
   }
+  /* ================= Hugging Face Spaces Studio ================= */
+  .spaces-hero {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding: 18px 20px;
+    margin-bottom: 16px;
+    border-radius: 14px;
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    background:
+      radial-gradient(120% 140% at 0% 0%, rgba(56, 189, 248, 0.16), transparent 55%),
+      linear-gradient(160deg, rgba(24, 24, 32, 0.96), rgba(9, 9, 14, 0.98));
+  }
+  .spaces-hero h2 { font-size: 1.12rem; font-weight: 800; color: #f8fafc; letter-spacing: -0.01em; }
+  .spaces-hero p { color: #94a3b8; font-size: 0.82rem; margin-top: 4px; max-width: 62ch; }
+  .spaces-hero-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .spaces-btn {
+    background: linear-gradient(135deg, #1f2937, #111827);
+    border: 1px solid rgba(var(--neon-accent-rgb), 0.35);
+    color: #e2e8f0;
+    border-radius: 9px;
+    padding: 8px 14px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+  }
+  .spaces-btn:hover { border-color: var(--neon-accent); transform: translateY(-1px); box-shadow: 0 0 16px var(--neon-glow-subtle); }
+  .spaces-btn:active { transform: translateY(0); }
+  .spaces-btn:focus-visible { outline: 2px solid var(--neon-accent); outline-offset: 2px; }
+
+  .spaces-token-card {
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 12px;
+    background: rgba(12, 14, 22, 0.9);
+    padding: 14px 16px;
+    margin-bottom: 18px;
+  }
+  .spaces-token-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #e2e8f0;
+    margin-bottom: 9px;
+  }
+  .spaces-token-state {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #fcd34d;
+    border: 1px solid rgba(245, 158, 11, 0.4);
+    background: rgba(245, 158, 11, 0.12);
+    border-radius: 999px;
+    padding: 2px 9px;
+  }
+  .spaces-token-state.live { color: #6ee7b7; border-color: rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.14); }
+  .spaces-token-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .spaces-token-input {
+    flex: 1 1 240px;
+    min-width: 0;
+    background: #0b0e16;
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    border-radius: 8px;
+    padding: 9px 12px;
+    color: #f1f5f9;
+    font-size: 0.82rem;
+    outline: none;
+  }
+  .spaces-token-input:focus { border-color: var(--neon-accent); }
+  .spaces-token-input.spaces-token-password { flex: 0 1 240px; }
+  .spaces-token-msg { margin-top: 8px; font-size: 0.74rem; color: #71717a; min-height: 16px; }
+  .spaces-token-msg.ok { color: #6ee7b7; }
+  .spaces-token-msg.err { color: #fda4af; }
+
+  .spaces-strip {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 2px 2px 12px;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .spaces-strip::-webkit-scrollbar { display: none; }
+  .space-pill {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 12px;
+    border-radius: 9px;
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    background: rgba(14, 18, 30, 0.9);
+    color: #cbd5e1;
+    font-size: 0.79rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.18s, border-color 0.18s, color 0.18s;
+  }
+  .space-pill:hover { background: rgba(30, 41, 59, 0.85); color: #f8fafc; }
+  .space-pill.active {
+    color: #ffffff;
+    border-color: rgba(var(--neon-accent-rgb), 0.6);
+    background: rgba(var(--neon-accent-rgb), 0.14);
+    box-shadow: inset 0 -2px 0 var(--neon-accent);
+  }
+  .space-pill:focus-visible { outline: 2px solid var(--neon-accent); outline-offset: 2px; }
+  .space-dot { width: 7px; height: 7px; border-radius: 50%; background: #475569; flex: 0 0 auto; }
+  .space-pill[data-run="1"] .space-dot { background: #10b981; box-shadow: 0 0 8px #10b981; animation: livePulse 2s infinite ease-in-out; }
+  .spaces-loading { color: #64748b; font-size: 0.8rem; padding: 6px 4px; }
+
+  .spaces-pane { min-height: 220px; }
+  .spaces-empty {
+    border: 1px dashed rgba(148, 163, 184, 0.3);
+    border-radius: 12px;
+    padding: 28px 20px;
+    text-align: center;
+    color: #94a3b8;
+    font-size: 0.84rem;
+    background: rgba(10, 12, 20, 0.6);
+  }
+
+  .spaces-dash-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .spaces-kicker {
+    display: block;
+    font-size: 0.64rem;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #64748b;
+  }
+  .spaces-dash-head h3 { font-size: 1rem; font-weight: 700; color: #e2e8f0; margin-top: 3px; }
+  .spaces-live-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: #6ee7b7;
+    border: 1px solid rgba(16, 185, 129, 0.4);
+    background: rgba(16, 185, 129, 0.12);
+    border-radius: 999px;
+    padding: 4px 11px;
+  }
+  .spaces-live-chip i { width: 7px; height: 7px; border-radius: 50%; background: #10b981; box-shadow: 0 0 8px #10b981; animation: livePulse 2s infinite ease-in-out; }
+
+  .spaces-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(228px, 1fr));
+    gap: 18px;
+    perspective: 1400px;
+    padding: 6px 2px 12px;
+  }
+  .space-tile {
+    position: relative;
+    border-radius: 14px;
+    padding: 15px;
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    background: linear-gradient(158deg, rgba(26, 27, 38, 0.96), rgba(8, 9, 14, 0.99));
+    transform-style: preserve-3d;
+    transform: rotateX(7deg) rotateY(-9deg);
+    transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s, box-shadow 0.25s;
+    will-change: transform;
+  }
+  .space-tile:hover { transform: rotateX(0deg) rotateY(0deg) translateZ(16px); border-color: rgba(var(--neon-accent-rgb), 0.5); }
+  .space-tile > * { transform: translateZ(22px); }
+  .tile-glow {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    transform: none;
+    background: radial-gradient(circle at 72% 0%, rgba(var(--neon-accent-rgb), 0.22), transparent 62%);
+  }
+  .space-tile.is-running {
+    border-color: rgba(16, 185, 129, 0.42);
+    box-shadow: 0 18px 44px -22px rgba(0, 0, 0, 0.95), 0 0 26px rgba(16, 185, 129, 0.16);
+    animation: spaceFloat 7s ease-in-out infinite;
+  }
+  .space-tile.is-running .tile-glow {
+    background: radial-gradient(circle at 72% 0%, rgba(16, 185, 129, 0.38), transparent 64%);
+    animation: glowBreathe 4.2s ease-in-out infinite;
+  }
+  .space-tile:not(.is-running) { filter: saturate(0.55); }
+  .tile-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .tile-emoji { font-size: 1.3rem; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.6)); }
+  .tile-stage {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: #94a3b8;
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    border-radius: 999px;
+    padding: 2px 7px;
+  }
+  .tile-stage i { width: 6px; height: 6px; border-radius: 50%; background: #64748b; }
+  .space-tile.is-running .tile-stage { color: #6ee7b7; border-color: rgba(16, 185, 129, 0.45); }
+  .space-tile.is-running .tile-stage i { background: #10b981; box-shadow: 0 0 7px #10b981; animation: livePulse 2s infinite ease-in-out; }
+  .tile-name { font-size: 0.92rem; font-weight: 700; color: #f1f5f9; margin: 10px 0 8px; line-height: 1.32; min-height: 2.4em; }
+  .tile-meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.66rem; color: #a3a3b2; }
+  .tile-meta span {
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 5px;
+    padding: 2px 6px;
+    background: rgba(255, 255, 255, 0.03);
+    font-family: var(--font-mono);
+  }
+  .tile-eq { display: flex; align-items: flex-end; gap: 3px; height: 26px; margin: 12px 0 4px; opacity: 0.35; }
+  .tile-eq i { display: block; width: 4px; height: 6px; border-radius: 2px; background: #64748b; }
+  .space-tile.is-running .tile-eq { opacity: 1; }
+  .space-tile.is-running .tile-eq i { background: linear-gradient(180deg, #34d399, #059669); animation: eqBeat 1.15s ease-in-out infinite; }
+  .space-tile.is-running .tile-eq i:nth-child(2) { animation-delay: 0.12s; }
+  .space-tile.is-running .tile-eq i:nth-child(3) { animation-delay: 0.24s; }
+  .space-tile.is-running .tile-eq i:nth-child(4) { animation-delay: 0.36s; }
+  .space-tile.is-running .tile-eq i:nth-child(5) { animation-delay: 0.48s; }
+  .tile-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
+  .tile-btn {
+    flex: 1;
+    border: 1px solid rgba(var(--neon-accent-rgb), 0.4);
+    background: rgba(var(--neon-accent-rgb), 0.12);
+    color: #e0f2fe;
+    border-radius: 7px;
+    padding: 6px 10px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .tile-btn:hover { background: rgba(var(--neon-accent-rgb), 0.22); color: #fff; }
+  .tile-link { font-size: 0.72rem; color: #7dd3fc; text-decoration: none; white-space: nowrap; }
+  .tile-link:hover { color: #fff; text-decoration: underline; }
+
+  .space-live-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-bottom: none;
+    border-radius: 12px 12px 0 0;
+    background: rgba(12, 14, 22, 0.95);
+  }
+  .space-live-title { font-size: 0.86rem; font-weight: 700; color: #f1f5f9; }
+  .space-live-sub { font-family: var(--font-mono); font-size: 0.68rem; color: #94a3b8; }
+  .space-live-actions { display: flex; gap: 8px; align-items: center; }
+  .space-frame {
+    width: 100%;
+    height: min(72vh, 760px);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 0 0 12px 12px;
+    background: #05060a;
+    display: block;
+  }
+  .space-live-note { font-size: 0.72rem; color: #71717a; margin-top: 8px; }
+  .space-live-note a { color: #7dd3fc; }
+
+  @keyframes spaceFloat {
+    0%, 100% { transform: rotateX(7deg) rotateY(-9deg) translateY(0); }
+    50% { transform: rotateX(5deg) rotateY(-6deg) translateY(-5px); }
+  }
+  @keyframes glowBreathe {
+    0%, 100% { opacity: 0.55; }
+    50% { opacity: 1; }
+  }
+  @keyframes eqBeat {
+    0%, 100% { height: 6px; }
+    50% { height: 24px; }
+  }
+  @media (max-width: 720px) {
+    .spaces-grid { grid-template-columns: 1fr; perspective: none; }
+    .space-tile, .space-tile:hover { transform: none; }
+    .space-tile > * { transform: none; }
+    .space-frame { height: 62vh; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .space-tile, .space-tile.is-running, .space-tile.is-running .tile-glow,
+    .space-tile.is-running .tile-eq i, .space-pill[data-run="1"] .space-dot,
+    .spaces-live-chip i { animation: none !important; }
+    .space-tile, .space-tile:hover { transform: none; }
+  }
 </style>
 </head>
 <body>
@@ -2640,6 +2954,7 @@ HTML_PAGE = """<!DOCTYPE html>
     <button class="tab-btn" data-tab="i2v" onclick="showTab('i2v', this)"><span class="nav-glyph">🎬</span> Motion Studio (T2V &amp; I2V)</button>
     <button class="tab-btn" data-tab="avatar" onclick="showTab('avatar', this)"><span class="nav-glyph">🗣️</span> Talking Avatar</button>
     <button class="tab-btn" data-tab="groq" onclick="showTab('groq', this)"><span class="nav-glyph">🛡️</span> Neural Back-Gate &amp; Self-Healing</button>
+    <button class="tab-btn" data-tab="spaces" onclick="showTab('spaces', this)"><span class="nav-glyph">🧩</span> My HF Spaces</button>
     <button class="tab-btn" data-tab="keys" onclick="showTab('keys', this)"><span class="nav-glyph">⚙️</span> Settings &amp; Keys</button>
   </div>
 
@@ -3384,6 +3699,39 @@ HTML_PAGE = """<!DOCTYPE html>
   </div>
 
   <!-- TAB 5: KEYS (SAVED IN BROWSER & SERVER) -->
+  <!-- TAB: HUGGING FACE SPACES STUDIO -->
+  <div id="tab-spaces" class="tab-content">
+    <div class="spaces-hero">
+      <div>
+        <h2>🧩 Hugging Face Spaces Studio</h2>
+        <p>Every Space you built, duplicated or forked — Gradio, Docker, Static — gets its own tab here, plus a live 3D runtime dashboard.</p>
+      </div>
+      <div class="spaces-hero-actions">
+        <button type="button" class="spaces-btn" onclick="loadSpaces(true)">🔄 Refresh Spaces</button>
+        <button type="button" class="spaces-btn" onclick="openAIApiModal()">🔐 Vault</button>
+      </div>
+    </div>
+
+    <div class="spaces-token-card">
+      <div class="spaces-token-head">
+        <span>🔑 Hugging Face Access Token</span>
+        <span id="spaces_token_state" class="spaces-token-state">NO TOKEN</span>
+      </div>
+      <div class="spaces-token-row">
+        <input type="password" id="spaces_token_input" class="spaces-token-input" placeholder="hf_... — full-access token (read + write) so private and duplicated Spaces appear" autocomplete="off">
+        <input type="password" id="spaces_token_password" class="spaces-token-input spaces-token-password" placeholder="Master password (if locked)" autocomplete="current-password">
+        <button type="button" class="spaces-btn" onclick="saveHfToken()">Save Token</button>
+        <a class="key-doc-link" href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener noreferrer" title="Create a Hugging Face access token">Get token ↗</a>
+      </div>
+      <div id="spaces_token_msg" class="spaces-token-msg">Verified against Hugging Face, then encrypted into the AES-256-GCM vault — never written to localStorage.</div>
+    </div>
+
+    <div id="spaces_strip" class="spaces-strip" role="tablist" aria-label="Your Hugging Face Spaces"></div>
+    <div id="spaces_pane" class="spaces-pane">
+      <div class="spaces-empty">Add your Hugging Face token above to light up the 3D Space dashboard.</div>
+    </div>
+  </div>
+
   <div id="tab-keys" class="tab-content">
     <!-- Live Neon Accent Studio Customizer Card -->
     <div class="neon-accent-card" style="background: #121214; border: 1px solid var(--neon-border); border-radius: 14px; padding: 18px 20px; margin-bottom: 24px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.6), 0 0 16px var(--neon-glow-subtle); transition: border-color 0.25s, box-shadow 0.25s;">
@@ -4019,13 +4367,14 @@ function showTab(id, el) {
     tabEl.classList.add('active');
   }
   if (id === 'capital') refreshCapitalStatus();
+  if (id === 'spaces') loadSpaces(false);
 }
 
 // Runtime CSS & Layout Safety Guard: Self-heal tab architecture on initial page load
 function enforceTabIntegrity() {
   const container = document.querySelector('.container');
   if (!container) return;
-  const tabIds = ['capital', 'pollinations', 'i2v', 'avatar', 'cheaper', 'groq', 'keys'];
+  const tabIds = ['capital', 'pollinations', 'i2v', 'avatar', 'cheaper', 'groq', 'spaces', 'keys'];
   tabIds.forEach(id => {
     const el = document.getElementById('tab-' + id);
     if (el && el.parentElement !== container) {
@@ -5023,6 +5372,181 @@ function renderVaultProviderCards() {
   if (modalEl) modalEl.innerHTML = mk(true);
 }
 renderVaultProviderCards();
+
+// ============================================================
+// HUGGING FACE SPACES STUDIO
+// ============================================================
+let hfSpaces = null;
+let hfSpacesUser = '';
+let activeSpaceKey = 'dash';
+
+function spaceRunning(s) {
+  return String((s && s.stage) || '').toUpperCase() === 'RUNNING';
+}
+
+function spaceEmbedUrl(s) {
+  const id = String(s.id || '');
+  const sub = String(s.subdomain || '');
+  if (/^[a-z0-9][a-z0-9-]{0,63}$/.test(sub)) return 'https://' + sub + '.hf.space/';
+  const guess = id.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  return guess ? 'https://' + guess + '.hf.space/' : 'https://huggingface.co/spaces/' + id;
+}
+
+function setSpacesTokenState() {
+  const el = document.getElementById('spaces_token_state');
+  if (!el) return;
+  const list = hfSpaces || [];
+  if (hfSpacesUser) {
+    el.textContent = '@' + hfSpacesUser + ' · ' + list.length + ' SPACES';
+    el.classList.add('live');
+  } else {
+    el.textContent = 'NO TOKEN';
+    el.classList.remove('live');
+  }
+}
+
+function renderSpacesStrip() {
+  const el = document.getElementById('spaces_strip');
+  if (!el) return;
+  const pills = ['<button type="button" class="space-pill" role="tab" aria-selected="false" data-key="dash"><span class="space-dot"></span>◈ 3D Dashboard</button>'];
+  (hfSpaces || []).forEach(function (s) {
+    pills.push('<button type="button" class="space-pill" role="tab" aria-selected="false" data-key="' + escapeHtml(s.id) + '" data-run="' + (spaceRunning(s) ? '1' : '0') + '"><span class="space-dot"></span>' + escapeHtml(s.emoji) + ' ' + escapeHtml(s.name) + '</button>');
+  });
+  el.innerHTML = pills.join('');
+  el.querySelectorAll('.space-pill').forEach(function (b) {
+    b.addEventListener('click', function () { openSpacePane(b.getAttribute('data-key')); });
+  });
+  el.querySelectorAll('.space-pill').forEach(function (b) {
+    const on = b.getAttribute('data-key') === activeSpaceKey;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+}
+
+function spaceTileHtml(s) {
+  const run = spaceRunning(s);
+  return '<article class="space-tile' + (run ? ' is-running' : '') + '">' +
+    '<div class="tile-glow"></div>' +
+    '<div class="tile-top"><span class="tile-emoji">' + escapeHtml(s.emoji) + '</span>' +
+      '<span class="tile-stage"><i></i>' + escapeHtml(s.stage) + '</span></div>' +
+    '<h4 class="tile-name">' + escapeHtml(s.name) + '</h4>' +
+    '<div class="tile-meta"><span>' + escapeHtml(s.sdk) + '</span><span>♥ ' + escapeHtml(String(s.likes)) + '</span><span>' + escapeHtml(s.hardware) + '</span>' +
+      (s.private ? '<span>PRIVATE</span>' : '') + '</div>' +
+    '<div class="tile-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>' +
+    '<div class="tile-actions"><button type="button" class="tile-btn" data-open="' + escapeHtml(s.id) + '">Open tab</button>' +
+      '<a class="tile-link" href="' + escapeHtml(spaceEmbedUrl(s)) + '" target="_blank" rel="noopener noreferrer">hf.space ↗</a></div>' +
+    '</article>';
+}
+
+function spaceDashboardHtml() {
+  const list = hfSpaces || [];
+  const running = list.filter(spaceRunning).length;
+  return '<div class="spaces-dash-head"><div><span class="spaces-kicker">Live 3D Runtime Dashboard</span>' +
+    '<h3>' + running + ' of ' + list.length + ' Spaces running' + (hfSpacesUser ? ' · @' + escapeHtml(hfSpacesUser) : '') + '</h3></div>' +
+    '<span class="spaces-live-chip"><i></i>' + (running ? 'LIVE TELEMETRY' : 'IDLE') + '</span></div>' +
+    '<div class="spaces-grid">' + list.map(spaceTileHtml).join('') + '</div>';
+}
+
+function openSpacePane(key) {
+  activeSpaceKey = key || 'dash';
+  const pane = document.getElementById('spaces_pane');
+  if (!pane) return;
+  document.querySelectorAll('#spaces_strip .space-pill').forEach(function (b) {
+    const on = b.getAttribute('data-key') === activeSpaceKey;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  if (activeSpaceKey === 'dash') {
+    pane.innerHTML = spaceDashboardHtml();
+    pane.querySelectorAll('[data-open]').forEach(function (b) {
+      b.addEventListener('click', function () { openSpacePane(b.getAttribute('data-open')); });
+    });
+    return;
+  }
+  const s = (hfSpaces || []).filter(function (x) { return x.id === activeSpaceKey; })[0];
+  if (!s) { pane.innerHTML = ''; return; }
+  const url = spaceEmbedUrl(s);
+  pane.innerHTML = '<div class="space-live-head"><div>' +
+      '<div class="space-live-title">' + escapeHtml(s.emoji) + ' ' + escapeHtml(s.name) + '</div>' +
+      '<div class="space-live-sub">' + escapeHtml(s.sdk) + ' · ' + escapeHtml(s.stage) + ' · ' + escapeHtml(s.hardware) + '</div></div>' +
+      '<div class="space-live-actions"><button type="button" class="spaces-btn" onclick="reloadSpaceFrame()">⟳ Reload</button>' +
+      '<a class="key-doc-link" href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">Open ↗</a></div></div>' +
+    '<iframe id="space_frame" class="space-frame" src="' + escapeHtml(url) + '" title="' + escapeHtml(s.name) + '" loading="lazy" referrerpolicy="no-referrer" allow="camera; microphone; clipboard-read; clipboard-write; fullscreen; autoplay"></iframe>' +
+    '<div class="space-live-note">Blank frame? Private Spaces need their own auth and some Spaces refuse embedding — <a href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">open it directly</a>.</div>';
+}
+
+function reloadSpaceFrame() {
+  const f = document.getElementById('space_frame');
+  if (f) f.src = f.getAttribute('src');
+}
+
+function renderSpaceStudio() {
+  setSpacesTokenState();
+  renderSpacesStrip();
+  openSpacePane(activeSpaceKey);
+}
+
+async function loadSpaces(force) {
+  const strip = document.getElementById('spaces_strip');
+  const pane = document.getElementById('spaces_pane');
+  if (hfSpaces !== null && !force) { renderSpaceStudio(); return; }
+  if (strip) strip.innerHTML = '<span class="spaces-loading">⬡ Reading Hugging Face runtime telemetry…</span>';
+  try {
+    const r = await fetch('/api/hf/spaces');
+    const d = await r.json();
+    if (!d.success) {
+      hfSpaces = null;
+      hfSpacesUser = '';
+      if (strip) strip.innerHTML = '';
+      if (pane) pane.innerHTML = '<div class="spaces-empty">' + escapeHtml(d.error || 'Unable to load your Spaces.') + '</div>';
+      setSpacesTokenState();
+      return;
+    }
+    hfSpaces = d.spaces || [];
+    hfSpacesUser = d.user || '';
+    activeSpaceKey = 'dash';
+    renderSpaceStudio();
+  } catch (e) {
+    if (strip) strip.innerHTML = '';
+    if (pane) pane.innerHTML = '<div class="spaces-empty">Request failed: ' + escapeHtml(e.message) + '</div>';
+  }
+}
+
+async function saveHfToken() {
+  const inp = document.getElementById('spaces_token_input');
+  const pwd = document.getElementById('spaces_token_password');
+  const msg = document.getElementById('spaces_token_msg');
+  if (!inp || !msg) return;
+  const token = (inp.value || '').trim();
+  if (!token) {
+    msg.className = 'spaces-token-msg err';
+    msg.textContent = 'Paste a Hugging Face token first.';
+    return;
+  }
+  msg.className = 'spaces-token-msg';
+  msg.textContent = 'Verifying with Hugging Face…';
+  try {
+    const r = await fetch('/api/hf/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: token, password: (pwd && pwd.value ? pwd.value : '').trim() })
+    });
+    const d = await r.json();
+    if (!d.success) {
+      msg.className = 'spaces-token-msg err';
+      msg.textContent = d.error || 'Token not saved.';
+      return;
+    }
+    inp.value = '';
+    if (pwd) pwd.value = '';
+    msg.className = 'spaces-token-msg ok';
+    msg.textContent = '✅ ' + (d.message || 'Token saved.') + (d.user ? ' Account: ' + d.user : '');
+    await loadSpaces(true);
+  } catch (e) {
+    msg.className = 'spaces-token-msg err';
+    msg.textContent = 'Request failed: ' + e.message;
+  }
+}
 
 function initStudioChrome() {
   enhanceStudioSelects();
@@ -6786,6 +7310,8 @@ class RealVideoStudioHandler(http.server.BaseHTTPRequestHandler):
                 self.send_json(local_gguf.engine_status())
             except Exception as e:
                 self.send_json({"error": _redact_secrets(e)}, 500)
+        elif self.path == "/api/hf/spaces":
+            self.handle_hf_spaces()
         elif self.path.startswith("/media/"):
             filepath = _resolve_media_path(self.path)
             if filepath:
@@ -6854,6 +7380,8 @@ class RealVideoStudioHandler(http.server.BaseHTTPRequestHandler):
             self.handle_gguf_pull(data)
         elif self.path == "/api/gguf/install-engine":
             self.handle_gguf_install()
+        elif self.path == "/api/hf/token":
+            self.handle_hf_token(data)
         elif self.path == "/api/verify_keys":
             self.handle_verify_keys(data)
         elif self.path == "/api/verify_single_key":
@@ -7391,6 +7919,82 @@ class RealVideoStudioHandler(http.server.BaseHTTPRequestHandler):
             }, 200 if ok else 500)
         except Exception as e:
             self.send_json({"error": _redact_secrets(e)}, 500)
+
+    def handle_hf_spaces(self):
+        token = _pick_key("", "hf", "HF_TOKEN")
+        if not token:
+            if EncryptedKeyVault.is_initialized() and not EncryptedKeyVault._is_unlocked:
+                msg = "Vault is locked. Unlock it with the Vault button to use your saved Hugging Face token."
+            else:
+                msg = "No Hugging Face token yet. Save one above (full-access hf_... token) to list your Spaces, including private and duplicated ones."
+            self.send_json({"success": False, "error": msg})
+            return
+        try:
+            who = _hf_api_json("/api/whoami-v2", token)
+            user = str(who.get("name") or "").strip()
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,95}", user):
+                raise ValueError("Unexpected account name in whoami response.")
+            query = "?" + urllib.parse.urlencode([("author", user), ("limit", "100")] + [("expand[]", f) for f in _HF_SPACE_EXPAND])
+            raw = _hf_api_json("/api/spaces" + query, token)
+        except Exception as e:
+            self.send_json({"success": False, "error": f"Hugging Face API error: {type(e).__name__}: {e}"})
+            return
+
+        spaces = []
+        for s in raw if isinstance(raw, list) else []:
+            sid = str(s.get("id") or "")
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*", sid):
+                continue
+            rt = s.get("runtime") if isinstance(s.get("runtime"), dict) else {}
+            hw = rt.get("hardware") if isinstance(rt.get("hardware"), dict) else {}
+            reps = rt.get("replicas") if isinstance(rt.get("replicas"), dict) else {}
+            cd = s.get("cardData") if isinstance(s.get("cardData"), dict) else {}
+            sub = str(s.get("subdomain") or "")
+            try:
+                likes = int(s.get("likes") or 0)
+                replicas = int(reps.get("current") or 0)
+            except (TypeError, ValueError):
+                likes, replicas = 0, 0
+            spaces.append({
+                "id": sid,
+                "name": str(cd.get("title") or sid.split("/", 1)[1])[:120],
+                "emoji": str(cd.get("emoji") or "\U0001F9E9")[:8],
+                "sdk": str(s.get("sdk") or cd.get("sdk") or "unknown")[:24],
+                "likes": likes,
+                "private": bool(s.get("private")),
+                "stage": str(rt.get("stage") or "UNKNOWN")[:24],
+                "hardware": str(hw.get("requested") or "cpu-basic")[:32],
+                "replicas": replicas,
+                "subdomain": sub if re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", sub) else "",
+                "updated": str(s.get("lastModified") or "")[:32],
+            })
+        spaces.sort(key=lambda x: (x["stage"] != "RUNNING", x["name"].lower()))
+        auth = who.get("auth") if isinstance(who.get("auth"), dict) else {}
+        access = auth.get("accessToken") if isinstance(auth.get("accessToken"), dict) else {}
+        self.send_json({"success": True, "user": user, "role": str(access.get("role") or ""), "count": len(spaces), "spaces": spaces})
+
+    def handle_hf_token(self, data):
+        token = (data.get("token") or "").strip()
+        password = (data.get("password") or "").strip()
+        if not token:
+            self.send_json({"success": False, "error": "Paste a Hugging Face token (hf_...)."}, 400)
+            return
+        if not re.fullmatch(r"hf_[A-Za-z0-9]{10,100}", token):
+            self.send_json({"success": False, "error": "That is not a Hugging Face token (expected hf_...)."}, 400)
+            return
+        if not EncryptedKeyVault.is_initialized():
+            self.send_json({"success": False, "error": "Set a vault master password in Settings & Keys first."}, 400)
+            return
+        try:
+            who = _hf_api_json("/api/whoami-v2", token)
+        except Exception as e:
+            self.send_json({"success": False, "error": f"Hugging Face rejected the token: {type(e).__name__}: {e}"}, 400)
+            return
+        ok, msg = EncryptedKeyVault.save_keys({"hf": token}, password or None)
+        if not ok:
+            self.send_json({"success": False, "error": msg}, 400)
+            return
+        self.send_json({"success": True, "message": "Token verified and saved in the encrypted vault.", "user": str(who.get("name") or ""), "status": EncryptedKeyVault.get_status()})
 
     def handle_cheaper(self, data):
         model = (data.get("model") or "gemma-4-2b-uncensored").strip()
