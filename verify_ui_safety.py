@@ -80,7 +80,9 @@ def test_tab_architecture():
 
     # Hugging Face Spaces studio: token intake + per-Space tabs + 3D dashboard renderer.
     for hook in ("id=\"spaces_token_input\"", "id=\"spaces_strip\"", "id=\"spaces_pane\"",
-                 "function loadSpaces(", "function openSpacePane(", "class=\"spaces-grid\"",
+                 "id=\"spaces_integration_row\"", "id=\"spaces_token_form\"",
+                 "function loadSpaces(", "function openSpacePane(", "function renderSpacesTokenCard(",
+                 "class=\"spaces-grid\"",
                  '"/api/hf/spaces"', '"/api/hf/token"'):
         assert hook in text, f"Missing Spaces studio hook: {hook}"
     
