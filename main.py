@@ -6641,12 +6641,9 @@ class RealVideoStudioHandler(http.server.BaseHTTPRequestHandler):
                 
                 self.send_header("Content-Type", content_type)
                 self.send_header("Accept-Ranges", "bytes")
-                # Positive allowlist branch: a filename with CR/LF/quote (header splitting) never reaches the header.
-                if re.fullmatch(r"[A-Za-z0-9._-]+", filename):
-                    disposition = f'inline; filename="{filename}"'
-                else:
-                    disposition = 'inline; filename="media"'
-                self.send_header("Content-Disposition", disposition)
+                # Strip CR/LF (and quotes) so no filename can split/inject headers.
+                safe_filename = filename.replace("\r", "").replace("\n", "").replace('"', "_")
+                self.send_header("Content-Disposition", f'inline; filename="{safe_filename}"')
                 self._send_security_headers(is_api=False)
                 self.end_headers()
                 with open(filepath, "rb") as f:
@@ -6962,16 +6959,18 @@ class RealVideoStudioHandler(http.server.BaseHTTPRequestHandler):
                     # 3. High-speed cinematic pan/zoom ffmpeg synthesis fallback
                     if not rendered and os.path.exists(frame1_path):
                         print("[Pollinations Video] Generating smooth cinematic motion via ffmpeg...")
-                        # Only MEDIA_DIR realpaths may reach ffmpeg argv (no tainted/option-like args).
+                        # Stage the frame under a server-generated MEDIA_DIR name so no
+                        # user-derived string reaches ffmpeg argv.
                         media_root = os.path.realpath(MEDIA_DIR)
                         frame1_real = os.path.realpath(frame1_path)
-                        dest_real = os.path.realpath(dest_file)
-                        if not frame1_real.startswith(media_root + os.sep) or not dest_real.startswith(media_root + os.sep):
+                        if not frame1_real.startswith(media_root + os.sep):
                             raise ValueError("Refusing ffmpeg with a path outside the media directory.")
+                        staged_frame = os.path.join(media_root, _media_name("polli_frame_in", ".jpg"))
+                        shutil.copyfile(frame1_real, staged_frame)
                         cmd = [
-                            "ffmpeg", "-y", "-loop", "1", "-i", frame1_real,
+                            "ffmpeg", "-y", "-loop", "1", "-i", staged_frame,
                             "-vf", "scale=1280:720,zoompan=z='min(zoom+0.0015,1.15)':d=100:s=1280x720:fps=25",
-                            "-c:v", "libx264", "-t", "4", "-pix_fmt", "yuv420p", dest_real
+                            "-c:v", "libx264", "-t", "4", "-pix_fmt", "yuv420p", dest_file
                         ]
                         subprocess.run(cmd, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=20)
 
@@ -7170,16 +7169,17 @@ class RealVideoStudioHandler(http.server.BaseHTTPRequestHandler):
 
             # Multiplex audio track with video via ffmpeg if audio exists
             if audio_path and os.path.exists(audio_path):
-                # Stage the Gradio temp file under a server-generated MEDIA_DIR name, and
-                # only MEDIA_DIR realpaths may reach ffmpeg argv (no tainted/option-like args).
+                # Stage both inputs under server-generated MEDIA_DIR names so no
+                # user-derived string reaches ffmpeg argv.
                 media_root = os.path.realpath(MEDIA_DIR)
+                audio_real = os.path.realpath(audio_path)
+                if not audio_real.startswith(media_root + os.sep):
+                    raise ValueError("Refusing ffmpeg with a path outside the media directory.")
                 avatar_src = os.path.join(media_root, _media_name("avatar_src", ".mp4"))
                 shutil.copyfile(raw_path, avatar_src)
-                audio_real = os.path.realpath(audio_path)
-                dest_real = os.path.realpath(dest_file)
-                if not audio_real.startswith(media_root + os.sep) or not dest_real.startswith(media_root + os.sep):
-                    raise ValueError("Refusing ffmpeg with a path outside the media directory.")
-                cmd = ["ffmpeg", "-y", "-i", avatar_src, "-i", audio_real, "-c:v", "copy", "-c:a", "aac", "-shortest", dest_real]
+                audio_staged = os.path.join(media_root, _media_name("avatar_audio", ".wav"))
+                shutil.copyfile(audio_real, audio_staged)
+                cmd = ["ffmpeg", "-y", "-i", avatar_src, "-i", audio_staged, "-c:v", "copy", "-c:a", "aac", "-shortest", dest_file]
                 subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 if not os.path.exists(dest_file):
                     shutil.copyfile(raw_path, dest_file)
