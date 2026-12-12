@@ -227,7 +227,7 @@ def test_security_boundaries():
         pass
     # SSRF allowlist: non-allowlist hosts, private IPs and plain HTTP are rejected pre-network.
     for bad_url in ("https://evil.example/x.gguf", "https://127.0.0.1/x.gguf",
-                    "http://huggingface.co/x.gguf", "https://huggingface.co@evil.example/x.gguf"):
+                    "http://huggingface.co/x.gguf", "https://***REDACTED:email-address***/x.gguf"):
         try:
             local_gguf._stream_download_gguf(bad_url, "x.gguf")
             raise AssertionError(f"SSRF URL must be rejected: {bad_url}")
