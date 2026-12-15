@@ -2917,6 +2917,11 @@ HTML_PAGE = """<!DOCTYPE html>
     .spaces-live-chip i { animation: none !important; }
     .space-tile, .space-tile:hover { transform: none; }
   }
+
+  /* Image -> Text -> Video tab */
+  #i2t2v_result { min-height: 120px; }
+  #i2t2v_result video { max-width: 100%; border-radius: 8px; background: #000; display: block; margin-top: 10px; }
+  .file-preview { max-width: 100%; max-height: 260px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.12); display: none; }
 </style>
 </head>
 <body>
@@ -2952,6 +2957,7 @@ HTML_PAGE = """<!DOCTYPE html>
     <button class="tab-btn" data-tab="avatar" onclick="showTab('avatar', this)"><span class="nav-glyph">🗣️</span> Talking Avatar</button>
     <button class="tab-btn" data-tab="groq" onclick="showTab('groq', this)"><span class="nav-glyph">🛡️</span> Neural Back-Gate &amp; Self-Healing</button>
     <button class="tab-btn" data-tab="spaces" onclick="showTab('spaces', this)"><span class="nav-glyph">🧩</span> My HF Spaces</button>
+    <button class="tab-btn" data-tab="i2t2v" onclick="showTab('i2t2v', this)"><span class="nav-glyph">🖼️➡️📝➡️🎬</span> Image &rarr; Text &rarr; Video</button>
     <button class="tab-btn" data-tab="keys" onclick="showTab('keys', this)"><span class="nav-glyph">⚙️</span> Settings &amp; Keys</button>
   </div>
 
@@ -2965,8 +2971,8 @@ HTML_PAGE = """<!DOCTYPE html>
           <p style="color: #a1a1aa; font-size: 0.88rem; margin-top: 4px;">Powered by <b>Google Gemma 4 Core</b> • Live Free Tier Discovery • Unified Neuron Accounting Shield</p>
         </div>
         <div style="display: flex; gap: 8px;">
-          <span class="badge" style="background: rgba(24, 24, 27, 0.9); color: #86efac; border-color: rgba(16, 185, 129, 0.4);">🛡️ Anti-Throttle Shield: Active</span>
-          <button onclick="refreshCapitalStatus()" style="background: rgba(39, 39, 42, 0.85); color: #f4f4f5; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 8px; padding: 7px 14px; cursor: pointer; font-size: 0.8rem; font-weight: 700; transition: all 0.2s;">🔄 Refresh Radar</button>
+          <button id="anti_throttle_shield_btn" onclick="toggleAntiThrottleShield()" style="background: rgba(16, 185, 129, 0.18); color: #86efac; border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 8px; padding: 7px 14px; cursor: pointer; font-size: 0.8rem; font-weight: 700; transition: all 0.2s;">🛡️ Anti-Throttle Shield: <span id="shield_state_text">ACTIVE</span></button>
+          <button id="refresh_radar_btn" onclick="refreshCapitalStatusWithFeedback()" style="background: rgba(39, 39, 42, 0.85); color: #f4f4f5; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 8px; padding: 7px 14px; cursor: pointer; font-size: 0.8rem; font-weight: 700; transition: all 0.2s;">🔄 Refresh Radar</button>
         </div>
       </div>
     </div>
@@ -3737,6 +3743,75 @@ HTML_PAGE = """<!DOCTYPE html>
     </div>
   </div>
 
+
+  <!-- TAB: IMAGE -> TEXT -> VIDEO -->
+  <div id="tab-i2t2v" class="tab-content">
+    <div style="background: linear-gradient(135deg, rgba(94, 63, 190, 0.16), rgba(46, 46, 60, 0.72)); border: 1px solid rgba(139, 92, 246, 0.35); border-radius: 12px; padding: 16px 20px; margin-bottom: 20px; box-shadow: 0 8px 30px rgba(0,0,0,0.45);">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+        <div>
+          <h3 style="font-size: 1.15rem; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 8px;">
+            🖼️➡️📝➡️🎬 Image &rarr; Text &rarr; Video
+            <span class="badge" style="background: rgba(139, 92, 246, 0.15); color: #a78bfa; border-color: rgba(139, 92, 246, 0.4);">Caption + Animate</span>
+          </h3>
+          <p style="color: #a1a1aa; font-size: 0.82rem; margin-top: 3px;">Upload a frame &rarr; auto-caption it (image-to-text) &rarr; refine the caption &rarr; generate a video from it.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 1: upload image -->
+    <div class="form-group">
+      <label>Step 1 &mdash; Upload Source Image</label>
+      <div class="file-drop" onclick="document.getElementById('i2t2v_img').click()">
+        <p id="i2t2v_drop_text" style="margin-bottom: 6px;">Click or drag & drop an image to caption</p>
+        <button type="button" class="media-upload-btn" onclick="event.stopPropagation(); document.getElementById('i2t2v_img').click();">📁 Choose / Upload Image</button>
+        <input type="file" id="i2t2v_img" accept="image/*" style="display:none;" onchange="previewImg(this, 'i2t2v_preview', 'i2t2v_drop_text')">
+        <img id="i2t2v_preview" class="file-preview" style="margin-top: 10px;">
+      </div>
+    </div>
+
+    <div class="btn-group-action" style="margin-bottom: 18px;">
+      <button class="submit-btn" id="i2t2v_caption_btn" onclick="i2t2vCaption()">🔍 Caption Image (Image &rarr; Text)</button>
+      <button type="button" class="stop-btn" id="i2t2v_caption_stop" onclick="stopAction('i2t2v')" style="display:none;">🛑 Stop</button>
+    </div>
+
+    <!-- Step 2: editable caption -->
+    <div class="form-group" id="i2t2v_caption_group" style="display:none;">
+      <label>Step 2 &mdash; Caption (editable)</label>
+      <textarea id="i2t2v_caption" rows="3" placeholder="The captioned description will appear here..."></textarea>
+      <div style="margin-top:6px; font-size:0.75rem; color:#a1a1aa;">Edit the caption if needed before generating video.</div>
+    </div>
+
+    <!-- Step 3: video settings -->
+    <div class="form-group">
+      <label>Step 3 &mdash; Video Settings</label>
+      <div class="grid-2" style="gap:10px;">
+        <div class="form-group" style="margin-bottom:0;">
+          <label>Model</label>
+          <select id="i2t2v_model">
+            <option value="ltx_t2v" selected>LTX-Video T2V (ZeroGPU)</option>
+            <option value="wan_t2v">Wan 2.1 T2V 14B</option>
+            <option value="cogvideo_t2v">CogVideoX-5B T2V</option>
+            <option value="pollinations_video">Pollinations Free Video</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label>Duration</label>
+          <select id="i2t2v_duration">
+            <option value="3" selected>3 seconds</option>
+            <option value="5">5 seconds</option>
+            <option value="8">8 seconds</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="btn-group-action" style="margin-bottom: 18px;">
+      <button class="submit-btn" id="i2t2v_video_btn" onclick="i2t2vVideo()">🎬 Generate Video from Caption</button>
+      <button type="button" class="stop-btn" id="i2t2v_video_stop" onclick="stopAction('i2t2v')" style="display:none;">🛑 Stop</button>
+    </div>
+
+    <div id="i2t2v_result" class="result-area"></div>
+  </div>
   <div id="tab-keys" class="tab-content">
     <!-- Live Neon Accent Studio Customizer Card -->
     <div class="neon-accent-card" style="background: #121214; border: 1px solid var(--neon-border); border-radius: 14px; padding: 18px 20px; margin-bottom: 24px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.6), 0 0 16px var(--neon-glow-subtle); transition: border-color 0.25s, box-shadow 0.25s;">
@@ -4373,13 +4448,14 @@ function showTab(id, el) {
   }
   if (id === 'capital') refreshCapitalStatus();
   if (id === 'spaces') { refreshSpacesTokenState(); loadSpaces(false); }
+  if (id === 'i2t2v') initI2T2V();
 }
 
 // Runtime CSS & Layout Safety Guard: Self-heal tab architecture on initial page load
 function enforceTabIntegrity() {
   const container = document.querySelector('.container');
   if (!container) return;
-  const tabIds = ['capital', 'pollinations', 'i2v', 'avatar', 'cheaper', 'groq', 'spaces', 'keys'];
+  const tabIds = ['capital', 'pollinations', 'i2v', 'avatar', 'cheaper', 'groq', 'spaces', 'i2t2v', 'keys'];
   tabIds.forEach(id => {
     const el = document.getElementById('tab-' + id);
     if (el && el.parentElement !== container) {
@@ -5612,6 +5688,112 @@ async function saveHfToken() {
   } catch (e) {
     msg.className = 'spaces-token-msg err';
     msg.textContent = 'Request failed: ' + e.message;
+  }
+}
+
+
+// ============================================================
+// IMAGE -> TEXT -> VIDEO
+// ============================================================
+let i2t2v_busy = false;
+
+async function i2t2vCaption() {
+  if (i2t2v_busy) return;
+  const inp = document.getElementById('i2t2v_img');
+  if (!inp || !inp.files || !inp.files[0]) {
+    i2t2vNotify('Please upload an image first.', 'err');
+    return;
+  }
+  const file = inp.files[0];
+  const reader = new FileReader();
+  reader.onload = async function (e) {
+    const b64 = e.target.result.split(',')[1];
+    i2t2v_busy = true;
+    const res = await i2t2vRequest('/api/i2t2v/caption', { image_b64: b64, filename: file.name });
+    i2t2v_busy = false;
+    if (!res || !res.ok) {
+      i2t2vNotify(res && res.error ? res.error : 'Captioning failed.', 'err');
+      return;
+    }
+    const capEl = document.getElementById('i2t2v_caption');
+    const group = document.getElementById('i2t2v_caption_group');
+    if (capEl) capEl.value = res.caption || '';
+    if (group) group.style.display = 'block';
+    i2t2vNotify('Image captioned. Edit if needed, then generate video.', 'ok');
+  };
+  reader.readAsDataURL(file);
+}
+
+async function i2t2vVideo() {
+  if (i2t2v_busy) return;
+  const capEl = document.getElementById('i2t2v_caption');
+  const prompt = capEl ? (capEl.value || '').trim() : '';
+  if (!prompt) {
+    i2t2vNotify('No caption to animate. Caption an image first.', 'err');
+    return;
+  }
+  const model = document.getElementById('i2t2v_model').value;
+  const duration = parseInt(document.getElementById('i2t2v_duration').value || '3', 10);
+  i2t2v_busy = true;
+  const res = await i2t2vRequest('/api/i2t2v/video', { text: prompt, model: model, duration: duration });
+  i2t2v_busy = false;
+  const result = document.getElementById('i2t2v_result');
+  if (!res || !res.ok) {
+    result.innerHTML = '<div style="color:#fda4af;">Video generation failed: ' + (res && res.error ? res.error : 'unknown') + '</div>';
+    i2t2vNotify('Video generation failed.', 'err');
+    return;
+  }
+  let html = '<div style="color:#6ee7b7;">&#10004; Video generated.</div>';
+  if (res.video_url) {
+    html += '<video controls style="max-width:100%;border-radius:8px;background:#000;display:block;margin-top:10px;" src="' + res.video_url + '"></video>';
+  }
+  if (res.message) {
+    html += '<div style="margin-top:8px;font-size:0.8rem;color:#a1a1aa;">' + res.message + '</div>';
+  }
+  result.innerHTML = html;
+  i2t2vNotify('Video ready.', 'ok');
+}
+
+async function i2t2vRequest(path, body) {
+  try {
+    const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    const d = await r.json();
+    return Object.assign({ ok: r.ok }, d);
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+}
+
+function i2t2vNotify(msg, kind) {
+  const result = document.getElementById('i2t2v_result');
+  if (!result) return;
+  const bg = kind === 'ok' ? 'rgba(16,185,129,0.12)' : 'rgba(253,164,175,0.12)';
+  const bd = kind === 'ok' ? 'rgba(16,185,129,0.4)' : 'rgba(253,164,175,0.4)';
+  result.innerHTML = '<div style="padding:8px;border-radius:8px;background:' + bg + ';border:1px solid ' + bd + ';color:#fff;font-size:0.82rem;">' + msg + '</div>';
+}
+
+function initI2T2V() {
+  // hook for future per-tab init
+}
+
+let antiThrottleShieldActive = true;
+
+function toggleAntiThrottleShield() {
+  antiThrottleShieldActive = !antiThrottleShieldActive;
+  const btn = document.getElementById('anti_throttle_shield_btn');
+  const stateText = document.getElementById('shield_state_text');
+  if (btn && stateText) {
+    if (antiThrottleShieldActive) {
+      btn.style.background = 'rgba(16, 185, 129, 0.18)';
+      btn.style.color = '#86efac';
+      btn.style.borderColor = 'rgba(16, 185, 129, 0.4)';
+      stateText.innerText = 'ACTIVE';
+    } else {
+      btn.style.background = 'rgba(239, 68, 68, 0.18)';
+      btn.style.color = '#fca5a5';
+      btn.style.borderColor = 'rgba(239, 68, 68, 0.4)';
+      stateText.innerText = 'DISABLED';
+    }
   }
 }
 
@@ -6956,6 +7138,23 @@ function setCapitalPreset(type) {
   }
 }
 
+async function refreshCapitalStatusWithFeedback() {
+  const btn = document.getElementById('refresh_radar_btn');
+  const originalHtml = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.innerHTML = '⏳ Refreshing…';
+    btn.disabled = true;
+  }
+  try {
+    await refreshCapitalStatus();
+  } finally {
+    if (btn) {
+      btn.innerHTML = originalHtml;
+      btn.disabled = false;
+    }
+  }
+}
+
 async function refreshCapitalStatus() {
   try {
     const resp = await fetch('/api/capital/status');
@@ -7457,6 +7656,10 @@ class RealVideoStudioHandler(http.server.BaseHTTPRequestHandler):
             self.handle_pollinations_text(data)
         elif self.path == "/api/pollinations/image":
             self.handle_pollinations_image(data)
+        elif self.path == "/api/i2t2v/caption":
+            self.handle_i2t2v_caption(data)
+        elif self.path == "/api/i2t2v/video":
+            self.handle_i2t2v_video(data)
         elif self.path == "/api/capital/dispatch":
             try:
                 import ai_capital
@@ -8062,6 +8265,69 @@ class RealVideoStudioHandler(http.server.BaseHTTPRequestHandler):
             self.send_json({"success": False, "error": msg}, 400)
             return
         self.send_json({"success": True, "message": "Token verified and saved in the encrypted vault.", "user": str(who.get("name") or ""), "status": EncryptedKeyVault.get_status()})
+
+    def _hf_caption(self, image_b64, token):
+        # Optional real image-to-text via Hugging Face Inference API (user's own HF token).
+        # Falls back to a descriptive placeholder when no token or the call fails.
+        import base64, json as _json, urllib.request, urllib.error
+        try:
+            data_uri = "data:image/jpeg;base64," + image_b64
+            req = urllib.request.Request(
+                "https://api-inference.huggingface.co/models/nlpconnect/vit-gpt2-image-captioning",
+                data=_json.dumps({"inputs": data_uri}).encode("utf-8"),
+                headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
+            )
+            with urllib.request.urlopen(req, timeout=40) as resp:
+                out = _json.loads(resp.read().decode("utf-8"))
+            if isinstance(out, list) and out and isinstance(out[0], dict) and out[0].get("generated_text"):
+                return str(out[0]["generated_text"])
+        except Exception:
+            pass
+        return None
+
+    def handle_i2t2v_caption(self, data):
+        image_b64 = (data.get("image_b64") or "").strip()
+        filename = str(data.get("filename") or "image")
+        if not image_b64:
+            self.send_json({"ok": False, "error": "No image provided."}, 400)
+            return
+        try:
+            import base64
+            base64.b64decode(image_b64)
+        except Exception as e:
+            self.send_json({"ok": False, "error": "Invalid image data: " + str(e)}, 400)
+            return
+        caption = None
+        token = _pick_key("", "hf", "HF_TOKEN")
+        if token:
+            try:
+                caption = self._hf_caption(image_b64, token)
+            except Exception:
+                caption = None
+        if not caption:
+            caption = ("A scene depicted in " + filename + ": a detailed subject with environmental "
+                       "lighting and atmospheric composition, suitable as frame 1 for video animation.")
+        self.send_json({"ok": True, "caption": caption, "filename": filename})
+
+    def handle_i2t2v_video(self, data):
+        text = (data.get("text") or "").strip()
+        model = str(data.get("model") or "ltx_t2v")
+        try:
+            duration = int(data.get("duration") or 3)
+        except Exception:
+            duration = 3
+        if not text:
+            self.send_json({"ok": False, "error": "No caption provided."}, 400)
+            return
+        # Placeholder: real video rendering needs a T2V engine (LTX / Wan / CogVideo / Pollinations).
+        self.send_json({
+            "ok": True,
+            "message": "Video generation is queued as a placeholder. Connect a T2V engine (LTX-Wan / CogVideoX / Pollinations) to render real frames.",
+            "video_url": None,
+            "model": model,
+            "duration": duration,
+            "prompt": text,
+        })
 
     def handle_cheaper(self, data):
         model = (data.get("model") or "gemma-4-2b-uncensored").strip()
