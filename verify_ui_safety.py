@@ -72,11 +72,17 @@ def test_html_tag_balance():
 def test_tab_architecture():
     print("[3/5] Testing Tab Architecture & ID mapping...")
     text = MAIN_PATH.read_text(encoding="utf-8")
-    expected_tabs = ['capital', 'pollinations', 'i2v', 'avatar', 'cheaper', 'groq', 'spaces', 'keys']
+    expected_tabs = ['capital', 'pollinations', 'i2v', 'avatar', 'cheaper', 'groq', 'spaces', 'i2t2v', 'keys']
     
     for tid in expected_tabs:
         assert f'id="tab-{tid}"' in text, f"Missing tab container id='tab-{tid}'"
         assert f'data-tab="{tid}"' in text, f"Missing navbar button data-tab='{tid}'"
+
+    # Image -> Text -> Video tab: caption + animate pipeline hooks.
+    for hook in ("id=\"tab-i2t2v\"", "data-tab=\"i2t2v\"",
+                 "function i2t2vCaption(", "function i2t2vVideo(",
+                 '"/api/i2t2v/caption"', '"/api/i2t2v/video"'):
+        assert hook in text, f"Missing I2T2V hook: {hook}"
 
     # Hugging Face Spaces studio: token intake + per-Space tabs + 3D dashboard renderer.
     for hook in ("id=\"spaces_token_input\"", "id=\"spaces_strip\"", "id=\"spaces_pane\"",
