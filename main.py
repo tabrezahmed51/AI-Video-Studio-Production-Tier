@@ -2431,6 +2431,7 @@ HTML_PAGE = """<!DOCTYPE html>
   /* App bar: brand left, actions right, one row */
   body.layout-horizontal header {
     grid-column: 1 / -1;
+    grid-row: 1;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -2440,12 +2441,12 @@ HTML_PAGE = """<!DOCTYPE html>
     margin-bottom: 20px;
     padding: 12px 18px;
     min-height: 60px;
-    background: var(--studio-panel);
-    border: 1px solid var(--studio-line);
+    background: var(--studio-raised);
+    border: 1px solid var(--studio-line-strong);
     border-radius: 10px;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
-    box-shadow: none;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.45);
   }
   body.layout-horizontal header::before { display: none; }
   body.layout-horizontal header h1 {
@@ -2479,7 +2480,6 @@ HTML_PAGE = """<!DOCTYPE html>
     margin: 0 !important;
     gap: 8px;
   }
-  body.layout-horizontal .header-status-pill,
   body.layout-horizontal .metallic-underline-bar,
   body.layout-horizontal p.subtitle { display: none; }
 
